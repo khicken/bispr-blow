@@ -6,6 +6,8 @@
 	<string>APPL</string>
 	<key>CFBundleExecutable</key>
 	<string>BisprBlow</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.bisprblow.app</string>
 	<key>CFBundleName</key>

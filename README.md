@@ -48,4 +48,5 @@ The fn key needs no system changes: the app's event tap consumes bare-fn presses
 | `Sources/BisprBlow/ContextDetector.swift` | frontmost app + window title (AX) |
 | `Sources/BisprBlow/TextInserter.swift` | clipboard-swap paste |
 | `Sources/BisprBlow/UI/` | pill, dashboard, theme (Northwind palette) |
+| `make-icon.swift` | regenerates `AppIcon.icns` (blue squircle + symbol) |
 | `shared/plans/design/20260611_bispr_blow_plan.md` | design plan |
