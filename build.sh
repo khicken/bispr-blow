@@ -51,6 +51,7 @@ codesign --force -s "$SIGN_ID" "$APP/Contents/Frameworks/llama.framework"
 codesign --force -s "$SIGN_ID" --identifier com.bisprblow.app "$APP"
 DEST=/Applications/BisprBlow.app
 pkill -x BisprBlow 2>/dev/null || true
+rm -rf /Applications/BisprBlow.app  # pre-rename copy: two bundles means two fn event taps fighting
 sleep 1
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"
