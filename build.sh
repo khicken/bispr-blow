@@ -57,7 +57,7 @@ if [ -e "$DEST" ] && [ ! -w "$DEST" ]; then
     exit 1
 fi
 pkill -x BisprBlow 2>/dev/null || true
-rm -rf /Applications/BisprBlow.app  # pre-rename copy: two bundles means two fn event taps fighting
+pkill -x BisprBlow 2>/dev/null || true  # the binary's own pre-rename name
 sleep 1
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"

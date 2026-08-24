@@ -34,11 +34,13 @@ Requires macOS 26+ and Swift 6.2+ (Xcode CLT).
 
 ## Installing it on another Mac
 
-`./package.sh` builds `.build/BisprBlow.pkg` — the app plus the model weights it needs, since the
-weights live outside the bundle and an app without them quietly falls back to rule-based cleanup.
-The installer asks which weights to install: the fast model always goes in, and "Accurate writing"
-is an optional 1.7 GB on top. The package is ~1.9 GB either way, because it carries both and the
-choice only decides what lands on disk.
+`./package.sh` builds `.build/BisprBlow.pkg` — about 310 MB: the app, plus the fast model it cleans
+up your words with. The weights live outside the bundle and an app without them quietly falls back
+to rule-based cleanup, so the fast one is not optional.
+
+The larger model behind the **Accurate** setting is 1.7 GB and is *not* in the installer. Switch to
+Accurate and BisprBlow offers to fetch it; until then Accurate writes the same as Fast, and Settings
+says so rather than pretending.
 
 **Opening it takes an extra step.** BisprBlow is not notarized — that needs a paid Apple Developer
 Program membership — so macOS refuses the installer on a double-click. Right-click it, choose

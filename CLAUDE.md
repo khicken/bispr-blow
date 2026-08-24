@@ -3,11 +3,20 @@
 A local dictation app for macOS. Hold your shortcut, speak, release, and
 cleaned-up text lands at your cursor. Everything runs on the machine.
 
-BisprBlow is the name the user sees. Everything else is still `BisprBlow`:
-the SwiftPM package, target and binary, `Sources/BisprBlow/`, the bundle id
-`com.bisprblow.app` and the UserDefaults suite of that name. Renaming the
-suite wipes the user's dictionary, bindings, theme and pill anchor, so the two
-names are load-bearing separately — rename the copy, never the identifiers.
+It is `BisprBlow` everywhere now: the SwiftPM package, target and binary,
+`Sources/BisprBlow/`, the bundle id `com.bisprblow.app`, the UserDefaults
+suite of that name, and `Application Support/BisprBlow/`. It used to be
+`BisprBlow` under the hood, and this file used to say never to touch that,
+because the suite holds the user's dictionary, bindings, theme and pill anchor
+and a rename orphans all of it. What actually moves it across is
+`defaults export <old> - | defaults import <new> -`, plus moving the support
+directory by hand — both done on this machine, nothing lost. There is no
+migration code in the app, deliberately: one user, two commands.
+
+The `BisprBlow Dev` signing identity keeps its name, because it is a
+certificate in the login keychain rather than anything in this repo. Changing it
+means a new cert, and TCC keys grants to the signing identity — so Accessibility,
+Microphone and Speech Recognition would all re-prompt for nothing.
 
 Shortcuts are configurable per action — push to talk, hands-free, dictate and
 send, cancel — bound to a key plus modifiers or to a mouse button, and stored in
@@ -159,10 +168,11 @@ to AppKit rather than layering workarounds.
 `./package.sh` builds `.build/BisprBlow.pkg`. `./build.sh` is still the local iteration path and
 package.sh calls it, so the bundle is assembled in exactly one place.
 
-**It is a .pkg because the weights are a question, and a .dmg cannot ask one.** A disk image is
-drag-and-drop with no UI. `customize="always"` in the distribution XML is what makes Installer show
-the choice pane instead of a bare Install button; without it the choices exist but nobody sees them.
-A literal drop-down needs a custom Installer plugin, which is an ObjC bundle for one question.
+**It is a .pkg because the weights go to `/Library`, and that is now the only reason.** It used to be
+because the installer had a question to ask — which weights — and a .dmg is drag-and-drop with no UI.
+That question is gone (see below), so `customize` is `never` and Installer shows a bare Install
+button. What still needs a .pkg is the write outside /Applications; a .dmg would have to make the app
+place the weights itself on first launch.
 
 **The Fast weights are not deselectable, and that is not timidity.** Fast means the smallest model
 installed, so a machine holding only the 1.7B resolves *Fast* to it as well — the Writing setting
@@ -174,15 +184,25 @@ cannot write to a home directory without moving the whole install to the user do
 the app out of /Applications with it. `LocalEngine.searchRoots` scans both, home first, so a
 hand-placed model still wins over the installed one.
 
-**The choice saves disk, not download.** Both payloads are inside the one package, so it is ~1.9 GB
-whichever way the box is ticked. Making the download smaller means either two separate packages (no
-choice) or fetching over the network at first run (no code for it exists — `LocalEngine`'s comment
-about "the download-on-setup step" describes something that was never written).
+**The Accurate weights are NOT in the installer, and dropping them is what took it from 2.06 GB to
+310 MB.** They were 1.7 GB of the old package against the app's 67 MB and Fast's 335 MB, and they
+were an installer *choice*, so most of that download was bytes a box could turn off — which saved
+disk and nothing else, since both payloads sat inside the one file either way. `ModelDownloader`
+fetches them on demand from `lmstudio-community/Qwen3-1.7B-MLX-8bit`, the same repo package.sh used
+to install and the one bench/results.md was measured on, and `SettingsView` offers that download
+exactly when `LLMCleaner.accurateNeedsModel` says Accurate would collapse onto Fast. (An earlier
+version of this file claimed no such code existed. It did.)
+
+**That makes the download path load-bearing, so it has a seam: `--download-accurate`.** It drives
+the real `ModelDownloader` and prints progress, because until it existed the whole path had been read
+and never once run. Exercise it with the 1.7B moved out of `Application Support/BisprBlow/models`.
 
 **package.sh fails the build when the bundle has no metallib**, because MLX aborts the process
 rather than throwing and there is no degraded mode to notice later. Verify payloads with
 `lsbom -s` on the extracted component BOMs; the weights are worth diffing against the source, since
-a truncated safetensors is invisible until first dictation.
+a truncated safetensors is invisible until first dictation. Both were checked on the 310 MB package:
+one weights payload, 21 entries, no 1.7B anywhere, and all nine Fast files sha256-identical to
+source.
 
 **After a .pkg install, `./build.sh` refuses to run until you hand the bundle back.** Installer
 leaves `/Applications/BisprBlow.app` owned by root, and build.sh's `rm -rf` then fails part-way
