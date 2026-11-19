@@ -1,0 +1,31 @@
+Sources/BisprBlow/App.swift
+  s_9d05a5ca88a516::t_56baece7e0424e 391,418-419
+Sources/BisprBlow/DictationController.swift
+  s_9d05a5ca88a516::t_30abacc71fa2c9 124-139,147,149-150,152-154,160-161
+Sources/BisprBlow/UI/MeetingCard.swift
+  s_70d43e21dd0f55::t_5c5acec3f5ccd9 1-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b6309657813ad7db2b6d1f2af746724bdd7c1f82",
+  "prompts": {},
+  "sessions": {
+    "s_70d43e21dd0f55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5441b7-fb02-4781-975e-103da134825a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Lorenzo Taylor <lmtaylor9@dons.usfca.edu>"
+    },
+    "s_9d05a5ca88a516": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5eeea743-4a09-498f-8ab7-9ceba0c10e7e",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Lorenzo Taylor <lmtaylor9@dons.usfca.edu>"
+    }
+  }
+}
