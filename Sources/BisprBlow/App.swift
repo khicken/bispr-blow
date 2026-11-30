@@ -400,9 +400,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await UpdateChecker.shared.check() }
         AppUpdater.shared.start()
 
-        // First run: open the dashboard so permissions/setup are visible.
+        // First run: open the dashboard so permissions/setup are visible, and start at login by
+        // default. Only here, so an existing install that turned it off stays off.
         if !UserDefaults.standard.bool(forKey: "hasLaunchedBefore") {
             UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
+            AppSettings.shared.launchAtLogin = true
             dashboard.show()
         }
     }

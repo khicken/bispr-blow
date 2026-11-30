@@ -54,11 +54,13 @@ public partial class App : Application
 
         HandleArgs(StartupArgs, reopen: false);
         // First run: open the dashboard so setup is visible. The marker file is the Mac's
-        // hasLaunchedBefore, since settings.json only exists once a setting has changed.
+        // hasLaunchedBefore, since settings.json only exists once a setting has changed. Start with
+        // Windows by default, only here, so an existing install that turned it off stays off.
         var marker = Path.Combine(AppPaths.Support, "launched");
         if (!File.Exists(marker))
         {
             File.WriteAllText(marker, "");
+            AppSettings.Shared.LaunchAtLogin = true;
             DashboardWindow.Show();
         }
     }
