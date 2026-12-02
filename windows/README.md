@@ -70,3 +70,10 @@ them: launch to ready, then each clip fed in real time, with the wait after rele
 dictation's transcript 1.1s → under 0.25s after release, and cleanup ran inside its deadline instead
 of missing it on every dictation over eight words. The first launch on a machine compiles the GPU
 kernels, about 30s once.
+
+Accurate is the default where the cleanup model loads on the GPU (`DictationController.SwitchToAccurateOnGpuAsync`):
+on the RTX 3060 the 1.7B cleans in about the time the 0.6B does, and it resolves self-corrections the
+0.6B leaves in. The switch runs once per machine, after Fast is already writing, while the 1.7B
+downloads in the background. A CPU-only machine stays on Fast. Bench numbers from a loaded machine
+are useless: v0.2.51 measured 1-2s of `asr` while something else held the machine, so A/B against
+the previous release in the same sitting before reading anything into a slowdown.

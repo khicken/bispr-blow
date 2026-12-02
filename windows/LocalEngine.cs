@@ -39,6 +39,8 @@ public sealed class LocalEngine
     LLamaWeights? weights;
     LLamaContext? context;
     string? loadedId;
+    // Whether the resident model runs on the graphics card rather than the CPU.
+    public bool OnGpu { get; private set; }
     // The tokens the KV cache holds for sequence 0, position i = token i.
     readonly List<LLamaToken> cached = [];
 
@@ -158,6 +160,7 @@ public sealed class LocalEngine
             {
                 weights = await LLamaWeights.LoadFromFileAsync(gpu);
                 context = weights.CreateContext(gpu);
+                OnGpu = true;
             }
             // Out of video memory, or a driver that refuses: the CPU is slower, not broken.
             catch (Exception e)
@@ -172,7 +175,7 @@ public sealed class LocalEngine
             context = weights.CreateContext(parameters);
         }
         loadedId = id;
-        Log.Line($"local model loaded {id} in {started.ElapsedMilliseconds}ms");
+        Log.Line($"local model loaded {id} on the {(OnGpu ? "GPU" : "CPU")} in {started.ElapsedMilliseconds}ms");
     }
 
     string Generate(IReadOnlyList<ChatMessage> messages, CancellationToken ct)
@@ -293,6 +296,7 @@ public sealed class LocalEngine
         context = null;
         weights = null;
         loadedId = null;
+        OnGpu = false;
     }
 
     void CancelUnload()

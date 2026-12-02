@@ -50,6 +50,7 @@ public sealed class AppSettings : INotifyPropertyChanged
         public string CloudURL { get; set; } = "";
         public string CloudAnonKey { get; set; } = "";
         public string LastMicName { get; set; } = "";
+        public bool GpuDefaultApplied { get; set; }
         public string? PillAnchor { get; set; }
         public Dictionary<string, List<Shortcut>>? Bindings { get; set; }
     }
@@ -209,6 +210,9 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     // Device name the pill last flashed, so it flashes only when the mic changed.
     public string LastMicName { get => s.LastMicName; set { s.LastMicName = value; Save(); } }
+
+    // See `DictationController.SwitchToAccurateOnGpuAsync`.
+    public bool GpuDefaultApplied { get => s.GpuDefaultApplied; set { s.GpuDefaultApplied = value; Save(); } }
 
     // Where the pill sits; owned by PillPlacement, stored as its anchor's name.
     public string? PillAnchor { get => s.PillAnchor; set { s.PillAnchor = value; Changed(); } }

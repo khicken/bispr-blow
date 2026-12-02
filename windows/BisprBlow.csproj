@@ -17,7 +17,7 @@
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- build.ps1 stamps the tag the build sits on over this; otherwise this is the version. -->
-    <Version>0.2.51</Version>
+    <Version>0.2.52</Version>
     <Product>BisprBlow</Product>
     <Company>Northwind</Company>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

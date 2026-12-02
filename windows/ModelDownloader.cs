@@ -35,8 +35,19 @@ public static class ModelDownloader
         item.Files.All(f => File.Exists(Path.Combine(item.Directory, f)))
         || LocalEngine.InstalledModels().Any(m => m.Id.Equals(item.Name, StringComparison.OrdinalIgnoreCase));
 
+    // One download at a time, so the background fetch of Accurate on a GPU machine and a click on
+    // Accurate in Settings never share a staging directory. The second finds the model installed.
+    static readonly SemaphoreSlim One = new(1, 1);
+
     public static async Task DownloadAsync(Item item, IProgress<double>? progress = null,
                                            CancellationToken ct = default)
+    {
+        await One.WaitAsync(ct);
+        try { if (!IsInstalled(item)) await FetchItemAsync(item, progress, ct); }
+        finally { One.Release(); }
+    }
+
+    static async Task FetchItemAsync(Item item, IProgress<double>? progress, CancellationToken ct)
     {
         var staging = Path.Combine(AppPaths.Models, $".incoming-{item.Name}");
         try

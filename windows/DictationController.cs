@@ -111,6 +111,40 @@ public sealed class DictationController : INotifyPropertyChanged
         }
         await LoadModelsAsync(cleaner);
         Log.Line($"cleanup using {cleaner.ActiveDescription}");
+        await SwitchToAccurateOnGpuAsync();
+    }
+
+    // On a graphics card Accurate is about as quick as Fast and resolves the self-corrections Fast
+    // leaves in ("rag database, sorry, vectorized database"), so it is the default there. Once per
+    // machine, after the app is already usable: its 1.8 GB arrive in the background while Fast writes,
+    // and a later pick of Fast stays picked. A failed download tries again next launch.
+    async Task SwitchToAccurateOnGpuAsync()
+    {
+        var settings = AppSettings.Shared;
+        if (settings.GpuDefaultApplied || !LocalEngine.Shared.OnGpu) return;
+        try
+        {
+            if (LLMCleaner.AccurateNeedsModel) await ModelDownloader.DownloadAsync(ModelDownloader.Accurate);
+        }
+        catch (Exception e)
+        {
+            Log.Line($"Accurate download failed: {e.Message}");
+            return;
+        }
+        // A dictation in flight holds Fast's resolution, and swapping the model under it would cost it
+        // a cold reload and its deadline.
+        while (state != Phase.Idle) await Task.Delay(500);
+        settings.GpuDefaultApplied = true;
+        settings.Cleanup = Cleanup.Accurate;
+        await cleaner.WarmUpAsync();
+        // A card with room for Fast but not Accurate puts Accurate on the CPU, which misses its
+        // deadline on every dictation.
+        if (!LocalEngine.Shared.OnGpu)
+        {
+            settings.Cleanup = Cleanup.Fast;
+            await cleaner.WarmUpAsync();
+        }
+        Log.Line($"cleanup using {cleaner.ActiveDescription}");
     }
 
     // Both at once: one is on the CPU and the other mostly on the GPU, and loading them in turn kept
