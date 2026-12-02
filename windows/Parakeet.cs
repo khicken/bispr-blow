@@ -64,7 +64,8 @@ public sealed class Parakeet
         if (recognizer is not { } r) return null;
         try
         {
-            // One decode at a time: the recognizer is shared and a dictation never overlaps another.
+            // One decode at a time: the recognizer is shared, and a segment of the last dictation can
+            // still be running when the next one starts.
             lock (gate)
             {
                 using var stream = r.CreateStream();
@@ -81,17 +82,36 @@ public sealed class Parakeet
     }
 }
 
-// The part of a Parakeet dictation that can run before release, run during speech: the resample to
-// 16kHz, through one resampler per dictation that carries its filter state across buffers (one per
-// buffer restarts the filter at every boundary). Release then only runs recognition. `Append` runs
-// on the capture thread.
+// The part of a Parakeet dictation that can run before release, run during speech. The resample to
+// 16kHz goes through one resampler per dictation that carries its filter state across buffers (one per
+// buffer restarts the filter at every boundary). And on the CPU the recognizer takes about 50ms per
+// second of audio, so a 24s dictation waited 1.1s after release: instead, everything up to the latest
+// pause is transcribed while the speaker carries on, and release only transcribes what follows it.
+// Text was identical on the bench clips. `Append` runs on the capture thread.
 sealed class ParakeetStream
 {
+    const int Rate = 16_000;
+    // Below this a cut saves little, and every cut is one more place a sentence can be split.
+    const int MinSegment = 6 * Rate;
+    const int Frame = Rate / 50;
+    // 300ms at least 13 dB under the segment's average: a breath or a pause between phrases.
+    const int PauseFrames = 15;
+    const double PauseRatio = 0.05;
+
     readonly object gate = new();
     readonly List<float> audio = [];
     WdlResampler? resampler;
     int rate;
-    bool failed;
+    bool failed, finished;
+    // Audio before `committed` belongs to `segments`, which run one at a time, in order.
+    int committed;
+    Task<string?> segments = Task.FromResult<string?>("");
+    // Mean energy of each whole frame since `committed`, kept as audio arrives so a scan that finds no
+    // pause does not recompute the whole dictation on every buffer.
+    readonly List<double> energy = [];
+    double energyTotal;
+    // The pause level at the last cut: a tail with nothing above it is the trailing silence.
+    double quiet;
 
     // Channel 0 only, as `AudioRecorder.Measure` does. A new sample rate (a device change
     // mid-dictation) starts another resampler, so no audio is resampled as if it were at the other rate.
@@ -99,44 +119,101 @@ sealed class ParakeetStream
     {
         lock (gate)
         {
-            if (failed || samples.Length == 0) return;
+            if (failed || finished || samples.Length == 0) return;
             var frames = samples.Length / channels;
             if (sampleRate != rate)
             {
                 rate = sampleRate;
                 resampler = null;
-                if (rate != 16_000)
+                if (rate != Rate)
                 {
                     resampler = new WdlResampler();
                     resampler.SetMode(true, 2, false);
                     resampler.SetFilterParms();
                     resampler.SetFeedMode(true);
-                    resampler.SetRates(rate, 16_000);
+                    resampler.SetRates(rate, Rate);
                 }
             }
             var mono = frames == samples.Length ? samples : new float[frames];
             if (mono != samples) for (var i = 0; i < frames; i++) mono[i] = samples[i * channels];
 
-            if (resampler == null) { audio.AddRange(mono); return; }
-            try
+            if (resampler == null) audio.AddRange(mono);
+            else
             {
-                var wanted = resampler.ResamplePrepare(frames, 1, out var input);
-                mono.AsSpan(0, Math.Min(wanted, frames)).CopyTo(input);
-                var output = new float[(int)((long)frames * 16_000 / rate) + 64];
-                var produced = resampler.ResampleOut(output, wanted, output.Length, 1);
-                audio.AddRange(output.AsSpan(0, produced).ToArray());
+                try
+                {
+                    var wanted = resampler.ResamplePrepare(frames, 1, out var input);
+                    mono.AsSpan(0, Math.Min(wanted, frames)).CopyTo(input);
+                    var output = new float[(int)((long)frames * Rate / rate) + 64];
+                    var produced = resampler.ResampleOut(output, wanted, output.Length, 1);
+                    audio.AddRange(output.AsSpan(0, produced).ToArray());
+                }
+                catch (Exception e)
+                {
+                    Log.Line($"parakeet resample failed: {e.Message}");
+                    failed = true;
+                    return;
+                }
             }
-            catch (Exception e)
-            {
-                Log.Line($"parakeet resample failed: {e.Message}");
-                failed = true;
-            }
+            CommitAtPause();
         }
     }
 
-    // The 16kHz audio. Null when resampling failed.
-    public float[]? Finish()
+    void CommitAtPause()
     {
-        lock (gate) return failed ? null : audio.ToArray();
+        for (var start = committed + energy.Count * Frame; start + Frame <= audio.Count; start += Frame)
+        {
+            double sum = 0;
+            for (var i = start; i < start + Frame; i++) sum += audio[i] * audio[i];
+            energy.Add(sum / Frame);
+            energyTotal += sum / Frame;
+        }
+        if (!segments.IsCompleted || energy.Count < MinSegment / Frame + PauseFrames) return;
+
+        var threshold = energyTotal / energy.Count * PauseRatio;
+        // The latest pause that leaves at least MinSegment before it, so each cut commits the most audio.
+        var run = 0;
+        for (var f = energy.Count - 1; f >= MinSegment / Frame; f--)
+        {
+            run = energy[f] < threshold ? run + 1 : 0;
+            if (run < PauseFrames) continue;
+            var frames = f + PauseFrames / 2;
+            var chunk = audio.GetRange(committed, frames * Frame).ToArray();
+            var head = segments.Result;
+            segments = head == null ? segments
+                : Task.Run(() => Parakeet.Shared.Transcribe(chunk) is { } text ? Join(head, text) : null);
+            committed += frames * Frame;
+            quiet = threshold;
+            energyTotal -= energy.Take(frames).Sum();
+            energy.RemoveRange(0, frames);
+            return;
+        }
+    }
+
+    static string Join(string head, string tail) =>
+        head.Length == 0 ? tail : tail.Length == 0 ? head : $"{head} {tail}";
+
+    // Called on release. Null when resampling failed or the recognizer failed with audio in hand.
+    public async Task<string?> TranscribeAsync()
+    {
+        Task<string?> head;
+        float[] tail, all;
+        double peak;
+        lock (gate)
+        {
+            if (failed) return null;
+            finished = true;
+            head = segments;
+            tail = audio.GetRange(committed, audio.Count - committed).ToArray();
+            all = committed == 0 ? tail : audio.ToArray();
+            peak = energy.DefaultIfEmpty(0).Max();
+        }
+        if (all.Length == 0) return "";
+        // A segment that failed loses nothing: the whole clip is still here.
+        if (await head is not { } done) return await Task.Run(() => Parakeet.Shared.Transcribe(all));
+        // Release after a pause leaves a tail of silence, which the recognizer has never been given
+        // alone and could hear a word in.
+        if (committed > 0 && peak < quiet) return done;
+        return await Task.Run(() => Parakeet.Shared.Transcribe(tail)) is { } text ? Join(done, text) : null;
     }
 }

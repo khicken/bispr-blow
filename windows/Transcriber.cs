@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace BisprBlow;
 
-// On-device transcription: Parakeet (see Parakeet.cs), which prepares the clip during speech and
-// transcribes it on release. There is no fallback recognizer on Windows, so until Parakeet has
+// On-device transcription: Parakeet (see Parakeet.cs), which transcribes most of the clip during
+// speech and the rest on release. There is no fallback recognizer on Windows, so until Parakeet has
 // loaded a session finishes with null and the controller says so.
 public sealed partial class Transcriber
 {
@@ -45,14 +45,11 @@ public sealed partial class Transcriber
     public async Task<string?> FinishSessionAsync()
     {
         if (parakeet is not { } stream) return null;
-        var audio = stream.Finish();
-        if (audio == null) return null;
-        if (audio.Length == 0) return "";
-        var text = await Task.Run(() => Parakeet.Shared.Transcribe(audio));
+        var text = await stream.TranscribeAsync();
         return text == null ? null : WithoutPauseMarks(text);
     }
 
-    // Nothing runs ahead of release, so there is nothing in flight to wait for.
+    // A segment in flight finishes on its own and is discarded with the stream.
     public Task CancelSessionAsync()
     {
         parakeet = null;

@@ -18,17 +18,21 @@ public sealed class LocalEngine
 {
     public static readonly LocalEngine Shared = new();
 
+    // Vulkan first: any GPU with a current driver runs the model, and the CPU build is the fallback
+    // when there is no GPU or no Vulkan loader. On the CPU a 1100-token prefix took 3-4s, and every
+    // dictation over eight words missed its deadline and shipped rules, self-corrections and all.
+    // The first load on a machine compiles the GPU kernels (34s measured); the driver caches them.
     // llama.cpp prints every tensor it loads to stdout, which buries the CLI seams' JSON. Errors go
     // to the log; the rest is dropped.
     static LocalEngine() =>
-        NativeLibraryConfig.All.WithLogCallback((level, message) =>
+        NativeLibraryConfig.All.WithVulkan(true).WithAutoFallback(true).WithLogCallback((level, message) =>
         {
             if (level == LLamaLogLevel.Error) Log.Line("llama " + message.TrimEnd());
         });
 
-    // llama.cpp runs on the CPU here, so a completion is a plain loop that can stop between tokens:
-    // unlike Metal there is no mid-commit abort to fear. One gate serializes load and generation, so a
-    // completion whose caller gave up simply ends at its next token and the following one proceeds.
+    // A completion is a plain loop that can stop between tokens: unlike Metal there is no mid-commit
+    // abort to fear. One gate serializes load and generation, so a completion whose caller gave up
+    // simply ends at its next token and the following one proceeds.
     readonly SemaphoreSlim gate = new(1, 1);
     readonly object unloadLock = new();
     CancellationTokenSource? unload;
@@ -144,8 +148,29 @@ public sealed class LocalEngine
         if (model.Path == null) throw new InvalidOperationException($"Model {id} is not installed.");
         var started = Stopwatch.StartNew();
         var parameters = new ModelParams(model.Path) { ContextSize = ContextSize, GpuLayerCount = 0 };
-        weights = await LLamaWeights.LoadFromFileAsync(parameters);
-        context = weights.CreateContext(parameters);
+        if (NativeApi.llama_supports_gpu_offload())
+        {
+            // With every layer on the GPU the CPU only feeds it, so two threads, and the cores stay free
+            // for speech recognition, which runs beside it.
+            var gpu = new ModelParams(model.Path)
+                { ContextSize = ContextSize, GpuLayerCount = 99, Threads = 2, BatchThreads = 2 };
+            try
+            {
+                weights = await LLamaWeights.LoadFromFileAsync(gpu);
+                context = weights.CreateContext(gpu);
+            }
+            // Out of video memory, or a driver that refuses: the CPU is slower, not broken.
+            catch (Exception e)
+            {
+                Log.Line($"local model GPU load failed ({e.Message}); using the CPU");
+                Free();
+            }
+        }
+        if (context == null)
+        {
+            weights = await LLamaWeights.LoadFromFileAsync(parameters);
+            context = weights.CreateContext(parameters);
+        }
         loadedId = id;
         Log.Line($"local model loaded {id} in {started.ElapsedMilliseconds}ms");
     }
@@ -160,6 +185,7 @@ public sealed class LocalEngine
 
         // The last prompt token is always decoded: its logits are what the first reply token is sampled from.
         var decoded = Prefill(prompt, prompt.Length - 1, ct, out var logitsAt);
+        var prefilled = started.ElapsedMilliseconds;
         var sampler = new DefaultSamplingPipeline
         {
             Temperature = Temperature, RepeatPenalty = 1, FrequencyPenalty = 0, PresencePenalty = 0,
@@ -189,7 +215,7 @@ public sealed class LocalEngine
         finally { (sampler as IDisposable)?.Dispose(); }
 
         var output = ctx.DeTokenize(reply);
-        Log.Line($"local completion {started.ElapsedMilliseconds}ms {output.Length}chars " +
+        Log.Line($"local completion {started.ElapsedMilliseconds}ms (prefill {prefilled}ms, {reply.Count} tokens) {output.Length}chars " +
                  $"({decoded} of {prompt.Length} prompt tokens decoded)");
         return output;
     }

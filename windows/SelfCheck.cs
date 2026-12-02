@@ -185,6 +185,7 @@ static partial class SelfCheck
 
         Check.Equal(LLMCleaner.Sanitize("```\nhello\n```", fallback: "x"), "hello");
         Check.Equal(LLMCleaner.Sanitize("", fallback: "fallback"), "fallback");
+        Check.Equal(LLMCleaner.Sanitize("<think> Meet on Thursday.", fallback: "x"), "Meet on Thursday.");
 
         // No em dash reaches the cursor, spaced or not.
         Check.Equal(LLMCleaner.Sanitize("both — I don't know", fallback: ""), "both, I don't know");

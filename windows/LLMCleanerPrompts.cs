@@ -158,6 +158,9 @@ public partial class LLMCleaner
         var text = output.Trim();
         var think = text.IndexOf("</think>", StringComparison.Ordinal);
         if (think >= 0) text = text[(think + "</think>".Length)..].Trim();
+        // qwen3-1.7b on the GPU sometimes opens the tag and never closes it, then writes the answer:
+        // "<think> Let's meet on Friday..." reached the output.
+        else if (text.StartsWith("<think>", StringComparison.Ordinal)) text = text["<think>".Length..].Trim();
         if (text.StartsWith("```", StringComparison.Ordinal))
         {
             text = Regex.Replace(text, "^```[a-z]*\n?", "");

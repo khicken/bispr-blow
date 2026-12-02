@@ -109,10 +109,14 @@ public sealed class DictationController : INotifyPropertyChanged
             Notice = null;
             ShowNotice($"Ready. {AppSettings.Shared.HoldHint}");
         }
-        await Parakeet.Shared.LoadAsync();
-        await cleaner.WarmUpAsync();
+        await LoadModelsAsync(cleaner);
         Log.Line($"cleanup using {cleaner.ActiveDescription}");
     }
+
+    // Both at once: one is on the CPU and the other mostly on the GPU, and loading them in turn kept
+    // the cleanup model waiting on the speech one.
+    public static Task LoadModelsAsync(LLMCleaner cleaner) =>
+        Task.WhenAll(Parakeet.Shared.LoadAsync(), cleaner.WarmUpAsync());
 
     void NoteLocked()
     {

@@ -90,6 +90,41 @@ static class Program
                 return 0;
             }
 
+            // What a user waits on: launch to ready (both models, as the app loads them), then each WAV
+            // fed in real time through the real Transcriber and cleaned with the real deadline. `asr`
+            // and `clean` are measured from release. windows/bench/bench.ps1 drives it.
+            case "--bench":
+            {
+                var launch = Stopwatch.StartNew();
+                var cleaner = new LLMCleaner();
+                await DictationController.LoadModelsAsync(cleaner);
+                var ready = (int)launch.ElapsedMilliseconds;
+                Print(new { phase = "launch", ms = ready, cleanup = cleaner.ActiveDescription });
+                var transcriber = new Transcriber();
+                var context = new AppContext("Claude", "Claude", "");
+                foreach (var path in args.Skip(1))
+                {
+                    var (samples, rate, channels) = AudioRecorder.ReadWav(path);
+                    _ = Task.Run(cleaner.PrepareAsync);
+                    await transcriber.StartSessionAsync();
+                    var step = rate / 10 * channels;
+                    var fed = Stopwatch.StartNew();
+                    for (var offset = 0; offset < samples.Length; offset += step)
+                    {
+                        transcriber.Feed(samples[offset..Math.Min(offset + step, samples.Length)], rate, channels);
+                        var due = (offset / step + 1) * 100 - (int)fed.ElapsedMilliseconds;
+                        if (due > 0) await Task.Delay(due);
+                    }
+                    var released = Stopwatch.StartNew();
+                    var raw = await transcriber.FinishSessionAsync() ?? "FAILED";
+                    var asr = (int)released.ElapsedMilliseconds;
+                    var (text, provider) = await cleaner.CleanAsync(raw, context);
+                    Print(new { file = Path.GetFileName(path), asr, clean = (int)released.ElapsedMilliseconds - asr,
+                                total = (int)released.ElapsedMilliseconds, provider, raw, text });
+                }
+                return 0;
+            }
+
             // bench/bench.py reads the real prompts from here so they can never drift from the app.
             case "--print-prompt":
                 Console.WriteLine(JsonSerializer.Serialize(new Dictionary<string, List<ChatMessage>>

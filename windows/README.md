@@ -29,8 +29,8 @@ When you change one platform, the file to change on the other has the same name.
 | `App.swift` | `Program.cs`, `App.xaml(.cs)` | Tray icon instead of menu bar item; same CLI seams |
 | `AppSettings.swift` | `AppSettings.cs` | JSON in `%APPDATA%\BisprBlow\settings.json` instead of a defaults suite |
 | `AudioRecorder.swift` | `AudioRecorder.cs` | WASAPI (NAudio) instead of AVCaptureSession |
-| `Parakeet.swift`, `Transcriber.swift` | same names | Parakeet TDT through sherpa-onnx instead of FluidAudio/CoreML |
-| `LocalEngine.swift` | `LocalEngine.cs` | GGUF through llama.cpp (LLamaSharp) instead of MLX |
+| `Parakeet.swift`, `Transcriber.swift` | same names | Parakeet TDT through sherpa-onnx on the CPU instead of FluidAudio/CoreML; segments up to the latest pause are transcribed during speech |
+| `LocalEngine.swift` | `LocalEngine.cs` | GGUF through llama.cpp (LLamaSharp) instead of MLX, on any GPU through Vulkan, CPU otherwise |
 | `LLMCleaner*.swift` | `LLMCleaner*.cs` | Ported as-is: prompts, guards, rules, respeller |
 | `ShortcutMonitor.swift`, `SystemFnKey.swift` | `ShortcutMonitor.cs` | Low-level keyboard/mouse hooks instead of a CGEvent tap; no fn key exists |
 | `TextInserter.swift` | `TextInserter.cs` | Clipboard + SendInput Ctrl+V, clipboard restored |
@@ -61,3 +61,12 @@ What does not come across, on purpose:
 | History | `%APPDATA%\BisprBlow\history.json` (same format as the Mac) |
 | Models | `%LOCALAPPDATA%\BisprBlow\models` |
 | Log | `%LOCALAPPDATA%\BisprBlow\log.txt` |
+
+## Measuring latency
+
+`bench\make-clips.ps1` speaks three clips to WAV once; `bench\bench.ps1` runs `BisprBlow.exe --bench` on
+them: launch to ready, then each clip fed in real time, with the wait after release split into `asr` and
+`clean`. Measured on an i7-12700F and RTX 3060, v0.2.5 → v0.2.51: launch 13-15s → 2-3s, a 24s
+dictation's transcript 1.1s → under 0.25s after release, and cleanup ran inside its deadline instead
+of missing it on every dictation over eight words. The first launch on a machine compiles the GPU
+kernels, about 30s once.

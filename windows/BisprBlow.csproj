@@ -17,7 +17,7 @@
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- build.ps1 stamps the tag the build sits on over this; otherwise this is the version. -->
-    <Version>0.2.5</Version>
+    <Version>0.2.51</Version>
     <Product>BisprBlow</Product>
     <Company>Northwind</Company>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -42,6 +42,8 @@
     <!-- In-process cleanup model. MLX is Apple-only, so the Windows build runs GGUF through llama.cpp. -->
     <PackageReference Include="LLamaSharp" Version="0.30.0" />
     <PackageReference Include="LLamaSharp.Backend.Cpu" Version="0.30.0" />
+    <!-- Any GPU with a current driver (NVIDIA, AMD, Intel); llama.cpp falls back to the CPU backend without one. -->
+    <PackageReference Include="LLamaSharp.Backend.Vulkan" Version="0.30.0" />
   </ItemGroup>
 
   <ItemGroup>
