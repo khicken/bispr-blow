@@ -240,9 +240,14 @@ enum Theme {
 
     private nonisolated(unsafe) static var imageCache: [String: NSImage?] = [:]
 
+    // Not `Bundle.module`: SwiftPM's accessor looks only beside the .app and at the absolute build
+    // path, and traps when neither exists. build.sh puts the bundle in Contents/Resources.
+    private static let resources: Bundle? = Bundle.main
+        .url(forResource: "BisprBlow_BisprBlow", withExtension: "bundle")
+        .flatMap(Bundle.init(url:))
+
     private static func asset(_ name: String, extension ext: String) -> NSImage? {
-        guard let url = Bundle.module.url(forResource: "Resources/\(name)", withExtension: ext)
-            ?? Bundle.module.url(forResource: name, withExtension: ext, subdirectory: "Resources")
+        guard let url = resources?.url(forResource: name, withExtension: ext, subdirectory: "Resources")
         else { return nil }
         return NSImage(contentsOf: url)
     }
