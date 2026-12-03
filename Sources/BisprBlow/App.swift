@@ -439,9 +439,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let button = statusItem.button {
             // A copy, since the cached logo is shared with the dashboard.
             if let logo = Theme.logo("Logo_Menu")?.copy() as? NSImage {
-                // Logo_Menu is Logo_Mono cropped to the artwork, so this centers the head in the bar
+                // Logo_Menu is Logo_Mono cropped to the artwork, so this centers the mark in the bar
                 // instead of the square canvas leaving it high.
-                logo.size = NSSize(width: 16 * 829 / 782, height: 16)
+                logo.size = NSSize(width: 16 * 760 / 706, height: 16)
                 logo.isTemplate = true  // adapts to menu bar light/dark
                 button.image = logo
             } else {

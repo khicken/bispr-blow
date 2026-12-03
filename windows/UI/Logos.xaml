@@ -3,23 +3,18 @@
   <!-- The logos from Resources/*.svg on the Mac, as vector drawings: the fills are the brand's own and
        do not follow the palette. Blue and BlueDark are the app mark on light and dark rails; Mono is
        solid black for the tray. -->
-  <StreamGeometry x:Key="Bj.Logo.Head">M210,444 L572,275 C604,236 590,178 538,170 C530,124 476,104 432,126 C404,96 330,102 306,146 C248,138 196,186 204,256 C176,316 188,400 210,444 Z</StreamGeometry>
-  <StreamGeometry x:Key="Bj.Logo.Body">M196,452 L600,262 C632,292 652,338 656,392 C657,410 652,420 654,430 C676,462 704,492 718,510 C724,520 712,528 690,530 C680,532 676,540 684,552 C692,566 690,574 676,580 L644,594 L682,610 C694,618 692,632 684,642 C680,652 690,668 690,684 C690,716 662,732 620,736 C600,738 592,752 594,780 L604,920 L338,920 C348,860 352,812 334,770 C300,720 220,676 198,600 C186,556 186,500 196,452 Z</StreamGeometry>
+  <StreamGeometry x:Key="Bj.Logo.Stem">M148,227 A60,60 0 0 1 268,227 L268,797 A60,60 0 0 1 148,797 Z</StreamGeometry>
+  <StreamGeometry x:Key="Bj.Logo.Bowl">F0 M178,617 A240,240 0 1 0 658,617 A240,240 0 1 0 178,617 Z M308,617 A110,110 0 1 1 528,617 A110,110 0 1 1 308,617 Z</StreamGeometry>
+  <StreamGeometry x:Key="Bj.Logo.Breath">M718,537 L818,487 M738,617 L848,617 M718,697 L818,747</StreamGeometry>
   <DrawingImage x:Key="Bj.Logo.Blue">
     <DrawingImage.Drawing>
       <DrawingGroup>
         <GeometryDrawing Brush="Transparent" Geometry="M0,0 h1024 v1024 h-1024 Z"/>
-        <DrawingGroup Transform="1,0,0,0.85,-26,71.560">
-          <DrawingGroup Transform="1,0,0,1,-16.2,-34.4">
-            <GeometryDrawing Brush="#1FA2FF" Geometry="{StaticResource Bj.Logo.Head}">
-              <GeometryDrawing.Pen><Pen Brush="#1FA2FF" Thickness="24" LineJoin="Round"/></GeometryDrawing.Pen>
-            </GeometryDrawing>
-          </DrawingGroup>
-          <GeometryDrawing Brush="#2D2D2D" Geometry="{StaticResource Bj.Logo.Body}"/>
-          <GeometryDrawing Geometry="M747,546 L849,487 M760,594 L878,594 M747,642 L849,701">
-            <GeometryDrawing.Pen><Pen Brush="#2D2D2D" Thickness="40" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
-          </GeometryDrawing>
-        </DrawingGroup>
+        <GeometryDrawing Brush="#6A4CF5" Geometry="{StaticResource Bj.Logo.Stem}"/>
+        <GeometryDrawing Brush="#6A4CF5" Geometry="{StaticResource Bj.Logo.Bowl}"/>
+        <GeometryDrawing Geometry="{StaticResource Bj.Logo.Breath}">
+          <GeometryDrawing.Pen><Pen Brush="#FF4F8B" Thickness="56" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
+        </GeometryDrawing>
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
@@ -27,17 +22,11 @@
     <DrawingImage.Drawing>
       <DrawingGroup>
         <GeometryDrawing Brush="Transparent" Geometry="M0,0 h1024 v1024 h-1024 Z"/>
-        <DrawingGroup Transform="1,0,0,0.85,-26,71.560">
-          <DrawingGroup Transform="1,0,0,1,-16.2,-34.4">
-            <GeometryDrawing Brush="#1FA2FF" Geometry="{StaticResource Bj.Logo.Head}">
-              <GeometryDrawing.Pen><Pen Brush="#1FA2FF" Thickness="24" LineJoin="Round"/></GeometryDrawing.Pen>
-            </GeometryDrawing>
-          </DrawingGroup>
-          <GeometryDrawing Brush="#ECEEF1" Geometry="{StaticResource Bj.Logo.Body}"/>
-          <GeometryDrawing Geometry="M747,546 L849,487 M760,594 L878,594 M747,642 L849,701">
-            <GeometryDrawing.Pen><Pen Brush="#ECEEF1" Thickness="40" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
-          </GeometryDrawing>
-        </DrawingGroup>
+        <GeometryDrawing Brush="#A08CFF" Geometry="{StaticResource Bj.Logo.Stem}"/>
+        <GeometryDrawing Brush="#A08CFF" Geometry="{StaticResource Bj.Logo.Bowl}"/>
+        <GeometryDrawing Geometry="{StaticResource Bj.Logo.Breath}">
+          <GeometryDrawing.Pen><Pen Brush="#FF7DA8" Thickness="56" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
+        </GeometryDrawing>
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
@@ -45,17 +34,11 @@
     <DrawingImage.Drawing>
       <DrawingGroup>
         <GeometryDrawing Brush="Transparent" Geometry="M0,0 h1024 v1024 h-1024 Z"/>
-        <DrawingGroup Transform="1,0,0,0.85,-26,68.440">
-          <DrawingGroup Transform="1,0,0,1,-35.7,-76.0">
-            <GeometryDrawing Brush="#000000" Geometry="{StaticResource Bj.Logo.Head}">
-              <GeometryDrawing.Pen><Pen Brush="#000000" Thickness="24" LineJoin="Round"/></GeometryDrawing.Pen>
-            </GeometryDrawing>
-          </DrawingGroup>
-          <GeometryDrawing Brush="#000000" Geometry="{StaticResource Bj.Logo.Body}"/>
-          <GeometryDrawing Geometry="M772,521 L866,458 M794,594 L908,594 M772,667 L866,730">
-            <GeometryDrawing.Pen><Pen Brush="#000000" Thickness="92" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
-          </GeometryDrawing>
-        </DrawingGroup>
+        <GeometryDrawing Brush="#000000" Geometry="{StaticResource Bj.Logo.Stem}"/>
+        <GeometryDrawing Brush="#000000" Geometry="{StaticResource Bj.Logo.Bowl}"/>
+        <GeometryDrawing Geometry="{StaticResource Bj.Logo.Breath}">
+          <GeometryDrawing.Pen><Pen Brush="#000000" Thickness="80" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
+        </GeometryDrawing>
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
