@@ -56,10 +56,22 @@ public sealed class HistoryStore
         Persist();
     }
 
-    public void Clear()
+    public void Clear() => ClearSince(null);
+
+    // Entries at or after `since`; null is all of them.
+    public int CountSince(DateTime? since) =>
+        since is null ? Entries.Count : Entries.Count(e => e.Date.ToUniversalTime() >= since.Value.ToUniversalTime());
+
+    // Drops every dictation from `since` on (null: everything) and returns how many went.
+    public int ClearSince(DateTime? since)
     {
-        Entries.Clear();
+        var doomed = since is null ? Entries.ToList()
+            : Entries.Where(e => e.Date.ToUniversalTime() >= since.Value.ToUniversalTime()).ToList();
+        if (doomed.Count == 0) return 0;
+        if (doomed.Count == Entries.Count) Entries.Clear();
+        else foreach (var entry in doomed) Entries.Remove(entry);
         Persist();
+        return doomed.Count;
     }
 
     void Persist()

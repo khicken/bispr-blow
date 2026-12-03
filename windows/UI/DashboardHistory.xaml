@@ -2,21 +2,47 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:BisprBlow">
-  <local:DashboardPage Title="History">
-    <local:VStack Spacing="10">
-      <ContentControl x:Name="Empty" Style="{StaticResource Bj.EmptyHint}" Visibility="Collapsed"/>
-      <Grid x:Name="Header">
+  <UserControl.Resources>
+    <DataTemplate DataType="{x:Type local:DictationEntry}">
+      <local:HistoryRow ShowRaw="True" Margin="0,0,0,6"/>
+    </DataTemplate>
+    <!-- The last item of the list: the next hundred, as a whole-row button. -->
+    <DataTemplate DataType="{x:Type local:ShowMoreItem}">
+      <Button Style="{StaticResource Bj.RowButton}" Padding="12" Margin="0,2,0,0" Click="OnShowMore">
+        <TextBlock Text="{Binding Label}" Style="{StaticResource Bj.Body}" FontWeight="Medium" Foreground="{DynamicResource Bj.AccentText}"
+                   HorizontalAlignment="Center"/>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- The list is the page's own scroll region, not inside DashboardPage's: a panel that is allowed to grow
+       to any height cannot virtualize, and a long history has to. -->
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <StackPanel Margin="32,36,32,16">
+      <TextBlock Text="History" Style="{StaticResource Bj.H1}"/>
+      <Grid x:Name="Header" Margin="0,22,0,0">
         <TextBlock x:Name="Count" Style="{StaticResource Bj.SectionLabel}" VerticalAlignment="Center"/>
-        <Button Content="Clear all" Style="{StaticResource Bj.LinkButton}" HorizontalAlignment="Right" Click="OnClear"/>
+        <Button Content="Clear…" Style="{StaticResource Bj.LinkButton}" HorizontalAlignment="Right" Margin="0,-5" Click="OnClear"/>
       </Grid>
-      <ItemsControl x:Name="List" Focusable="False">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><local:VStack Spacing="6"/></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate><local:HistoryRow ShowRaw="True"/></DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </local:VStack>
-  </local:DashboardPage>
+      <ContentControl x:Name="Empty" Style="{StaticResource Bj.EmptyHint}" Margin="0,22,0,0" Visibility="Collapsed"/>
+    </StackPanel>
+    <ItemsControl x:Name="List" Grid.Row="1" Focusable="False"
+                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+      <ItemsControl.Template>
+        <ControlTemplate TargetType="ItemsControl">
+          <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" CanContentScroll="True">
+            <ItemsPresenter Margin="32,0,21,28"/>
+          </ScrollViewer>
+        </ControlTemplate>
+      </ItemsControl.Template>
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+  </Grid>
 </UserControl>

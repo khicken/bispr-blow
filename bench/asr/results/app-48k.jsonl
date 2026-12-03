@@ -7,7 +7,7 @@
 {"text":"We move the frontend from Vercel to railway and the backend still runs in modal.","ms":101,"file":"c07.wav"}
 {"text":"Run pnpm installed and npm rundev and open localhost on port 3000.","ms":117,"file":"c08.wav"}
 {"text":"The Docker file pins Postgres 16 and the Prisma migration runs before dbmate.","ms":119,"file":"c09.wav"}
-{"text":"Northwind uses LiveKit and Vapi for voice and 11 labs for the text speech.","ms":105,"file":"c10.wav"}
+{"text":"NorthWind uses LiveKit and Vapi for voice and 11 labs for the text speech.","ms":105,"file":"c10.wav"}
 {"text":"Add a playwright test that clicks the button and checks the JSON in the response.","ms":100,"file":"c11.wav"}
 {"text":"The Swift UiView uses AppKit underneath because the event tab needs it.","ms":124,"file":"c12.wav"}
 {"text":"Can you ask Anthropic whether Claude supports this, or should we try Gemini or OpenAI?","ms":119,"file":"c13.wav"}

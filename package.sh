@@ -33,7 +33,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 pkgbuild --component .build/BisprBlow.app --install-location /Applications \
-    --identifier com.bisprblow.app --version "$VERSION" "$OUT/app.pkg" >/dev/null
+    --identifier com.bisprblow.app.app --version "$VERSION" "$OUT/app.pkg" >/dev/null
 
 # `--filter` excludes, so naming every other model is how Fast alone gets kept — and no payload has
 # to copy gigabytes into a staging tree.
@@ -58,10 +58,10 @@ cat > "$OUT/distribution.xml" <<EOF
         <line choice="app"/>
     </choices-outline>
     <choice id="app" title="BisprBlow" start_enabled="false">
-        <pkg-ref id="com.bisprblow.app"/>
+        <pkg-ref id="com.bisprblow.app.app"/>
         <pkg-ref id="com.bisprblow.app.model.fast"/>
     </choice>
-    <pkg-ref id="com.bisprblow.app" version="$VERSION">#app.pkg</pkg-ref>
+    <pkg-ref id="com.bisprblow.app.app" version="$VERSION">#app.pkg</pkg-ref>
     <pkg-ref id="com.bisprblow.app.model.fast" version="$VERSION">#fast.pkg</pkg-ref>
 </installer-gui-script>
 EOF

@@ -7,7 +7,7 @@
 {"file": "c07.wav", "text": "We move the front end from Versel to railway and the back end still runs in modal.", "ms": 73, "chunks": 1, "kept_s": 3.26}
 {"file": "c08.wav", "text": "Run pnpm installed and npm run dev and open localhost on port 3000.", "ms": 89, "chunks": 1, "kept_s": 5.41}
 {"file": "c09.wav", "text": "The Docker file pins Postgres 16 and the Prisma migration runs before dbmate.", "ms": 97, "chunks": 1, "kept_s": 5.6}
-{"file": "c10.wav", "text": "Northwind uses lifekit and Vapi for voice and eleven labs for the text speech.", "ms": 86, "chunks": 1, "kept_s": 3.9}
+{"file": "c10.wav", "text": "NorthWind uses lifekit and Vapi for voice and eleven labs for the text speech.", "ms": 86, "chunks": 1, "kept_s": 3.9}
 {"file": "c11.wav", "text": "Add a playwright test that clicks the button and checks the JSON in the response.", "ms": 79, "chunks": 1, "kept_s": 3.55}
 {"file": "c12.wav", "text": "The Swift UIView uses AppKit underneath because the event tab needs it.", "ms": 99, "chunks": 1, "kept_s": 6.5}
 {"file": "c13.wav", "text": "Can you ask Enthropic whether Cloud supports this, or should we try Gemini or OpenAI?", "ms": 97, "chunks": 1, "kept_s": 5.22}

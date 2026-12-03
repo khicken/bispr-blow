@@ -92,7 +92,7 @@
 
 **Qwen3-0.6B-MLX-4bit / agent_prompt_council** 1.09s 92% recall 95% missing 'system prompt'
 
-> So we have two other agents working on BisprBlow, but I want you to mainly be concerned about the quality of how our transcription works because there's a lot of times where I say a lot of text and it doesn't take into account that I'm trying to prompt maybe I'm trying to prompt code and it just changes my text too much and it doesn't fully understand my intent. So council our quality issues. Can you get a council of agents by using the debate skill and our prompt, our system prompt, and how our design works to give the best transcription quality, imagine you're whisper flow and we're trying to replicate whisper flow one to one.
+> So we have two other agents working on NorthWind Whisper, but I want you to mainly be concerned about the quality of how our transcription works because there's a lot of times where I say a lot of text and it doesn't take into account that I'm trying to prompt maybe I'm trying to prompt code and it just changes my text too much and it doesn't fully understand my intent. So council our quality issues. Can you get a council of agents by using the debate skill and our prompt, our system prompt, and how our design works to give the best transcription quality, imagine you're whisper flow and we're trying to replicate whisper flow one to one.
 
 **Qwen3-0.6B-MLX-4bit / enumerated_options** 0.31s 88% recall 100% LOSSY (lost content words): guard rejected it, rules ran instead
 

@@ -284,12 +284,16 @@ public partial class DashboardTeam : UserControl
         }
         if (wordsFailed)
         {
-            var failed = new StackPanel { Orientation = Orientation.Horizontal };
-            var text = Label("Couldn't load their words.", "Bj.Micro");
+            var failed = new Grid();
+            failed.ColumnDefinitions.Add(new ColumnDefinition());
+            failed.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var text = Label("Couldn't load their words.", "Bj.Caption");
             text.SetResourceReference(TextBlock.ForegroundProperty, "Bj.Red");
+            text.VerticalAlignment = VerticalAlignment.Center;
             failed.Children.Add(text);
-            var retry = new Button { Content = "Try again" };
-            retry.SetResourceReference(FrameworkElement.StyleProperty, "Bj.LinkButton");
+            var retry = new Button { Content = "Try again", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            retry.SetResourceReference(FrameworkElement.StyleProperty, "Bj.AccentLink");
+            Grid.SetColumn(retry, 1);
             var user = openMember!.Value;
             retry.Click += async (_, _) =>
             {

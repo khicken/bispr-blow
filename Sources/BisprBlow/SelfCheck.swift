@@ -104,14 +104,14 @@ enum SelfCheck {
         precondition(LLMCleaner.applyVocabulary("ask claude in github",
                                                 vocabulary: AppSettings.builtInWords)
                      == "ask Claude in GitHub")
-        // A join leaves its neighbours alone: "Says Blue Jay for all six." once went out as "git
-        // Northwind Vite all six."
-        precondition(LLMCleaner.applyVocabulary("Says Blue Jay for all six.",
-                                                vocabulary: ["Northwind", "git", "Vite"])
-                     == "Says Northwind for all six.")
-        precondition(LLMCleaner.applyVocabulary("not just say Blue Jay everywhere",
-                                                vocabulary: ["Northwind", "git", "Prettier"])
-                     == "not just say Northwind everywhere")
+        // A join leaves its neighbours alone: "Says North Wind for all six." once went out as "git
+        // northwind Vite all six."
+        precondition(LLMCleaner.applyVocabulary("Says North Wind for all six.",
+                                                vocabulary: ["northwind", "git", "Vite"])
+                     == "Says northwind for all six.")
+        precondition(LLMCleaner.applyVocabulary("not just say North Wind everywhere",
+                                                vocabulary: ["northwind", "git", "Prettier"])
+                     == "not just say northwind everywhere")
         // An inflection of a term is the term: "docs" must not be respelled to "doc".
         precondition(LLMCleaner.applyVocabulary("can you run the docs page locally",
                                                 vocabulary: ["doc", "dev", "Vite"])
@@ -399,11 +399,10 @@ enum SelfCheck {
                             > LLMCleaner.deadlineMs(words: words) * 2)
         }
 
-        // Theme migration. "Northwind" was the only light option there was, so storing it says
-        // nothing about wanting light; "World" was a real choice and survives.
+        // Theme migration: World was retired for Aurora, anything unknown lands on System.
         precondition(AppSettings.appearance(stored: nil) == .system)
-        precondition(AppSettings.appearance(stored: "Northwind") == .system)
-        precondition(AppSettings.appearance(stored: "World") == .world)
+        precondition(AppSettings.appearance(stored: "Retired") == .system)
+        precondition(AppSettings.appearance(stored: "World") == .aurora)
         precondition(AppSettings.appearance(stored: "Dark") == .dark)
         // The joke theme still has to be legible, so it names a real face — a missing one makes
         // Font.custom fall back silently and the theme just looks like it forgot.

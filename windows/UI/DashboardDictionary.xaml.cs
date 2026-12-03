@@ -25,7 +25,7 @@ static class VocabPacks
             "LM Studio", "RAG", "embeddings", "fine-tuning", "inference", "transformer",
             "tokenizer", "prompt engineering", "system prompt", "Whisper", "MCP",
             "agentic", "eval", "Hugging Face", "PyTorch", "CUDA", "quantization"]),
-        ("Northwind stack", ["Northwind", "Next.js", "Prisma", "Supabase", "LiveKit", "middleware", "Slack",
+        ("Dev stack", ["Next.js", "Prisma", "Supabase", "LiveKit", "middleware", "Slack",
             "Notion", "Sentry", "Twilio", "Deepgram", "BisprBlow"]),
     ];
 }
@@ -46,8 +46,6 @@ public partial class DictionaryView : UserControl
         {
             settings.PropertyChanged += OnSettings;
             CloudClient.Shared.PropertyChanged += OnSettings;
-            Theme.ThemeChanged += OnTheme;
-            OnTheme();
             Refresh();
             modelReady = cleaner.HasModel();
             UpdateComposer();
@@ -56,22 +54,11 @@ public partial class DictionaryView : UserControl
         {
             settings.PropertyChanged -= OnSettings;
             CloudClient.Shared.PropertyChanged -= OnSettings;
-            Theme.ThemeChanged -= OnTheme;
         };
         Refresh();
     }
 
     void OnSettings(object? s, PropertyChangedEventArgs e) => Dispatcher.BeginInvoke(Refresh);
-    void OnTheme() => Dispatcher.BeginInvoke(() =>
-    {
-        // A brand render where the theme has one, the gradient where it does not. The scrim keeps
-        // white text readable, darkest where the text is.
-        var image = settings.Appearance.PaletteFor().PanelImage;
-        Scrim.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
-        if (image is null) Hero.SetResourceReference(Border.BackgroundProperty, "Bj.HeroGradient");
-        else Hero.Background = new ImageBrush(new BitmapImage(new Uri($"pack://application:,,,/Resources/{image}"))) { Stretch = Stretch.UniformToFill };
-    });
-
     // Search and sort only exist once the list is long enough to need them.
     bool ListIsLong => settings.Dictionary.Count > 8;
 

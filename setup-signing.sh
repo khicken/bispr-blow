@@ -9,7 +9,7 @@
 #  - on the first codesign/launch, "codesign wants to access key…" → click "Always Allow"
 set -euo pipefail
 
-CN="BisprBlow Dev"
+CN="${DEV_SIGN_IDENTITY:-BisprBlow Dev}"
 
 if security find-identity -v -p codesigning 2>/dev/null | grep -q "$CN"; then
     echo "Signing identity \"$CN\" already exists."

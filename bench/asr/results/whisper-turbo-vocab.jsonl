@@ -7,7 +7,7 @@
 {"file": "c07.wav", "text": "We move the front end from Vercel to Railway and the back end still runs in Modal.", "ms": 791}
 {"file": "c08.wav", "text": "Run pnpm install, then npm run dev, and open localhost on port 3000.", "ms": 761}
 {"file": "c09.wav", "text": "The Dockerfile pins Postgres 16 and the Prisma migration runs before dbmate.", "ms": 758}
-{"file": "c10.wav", "text": "Northwind uses LifeKit and Vapi for voice and ElevenLabs for the text of speech.", "ms": 763}
+{"file": "c10.wav", "text": "NorthWind uses LifeKit and Vapi for voice and ElevenLabs for the text of speech.", "ms": 763}
 {"file": "c11.wav", "text": "Add a Playwright test that clicks the button and checks the JSON in the response.", "ms": 768}
 {"file": "c12.wav", "text": "This SwiftUI view uses AppKit underneath because the event tap needs it.", "ms": 737}
 {"file": "c13.wav", "text": "Can you ask Anthropik whether Claude supports this or should we try Gemini or OpenAI?", "ms": 764}

@@ -12,7 +12,7 @@
       <TextBlock Text="Leaderboard" Style="{DynamicResource Bj.SectionLabel}" VerticalAlignment="Center"/>
       <TextBlock x:Name="OrgName" Grid.Column="1" Style="{DynamicResource Bj.Caption}" Margin="8,0" VerticalAlignment="Center"
                  TextTrimming="CharacterEllipsis"/>
-      <StackPanel x:Name="Periods" Grid.Column="2" Orientation="Horizontal"/>
+      <local:SegmentedControl x:Name="Periods" Grid.Column="2" SelectionChanged="OnPeriod"/>
     </Grid>
 
     <Border x:Name="SignInCard" Style="{DynamicResource Bj.Card}" Visibility="Collapsed">
@@ -23,11 +23,19 @@
     </Border>
 
     <StackPanel x:Name="Board" Visibility="Collapsed">
-      <StackPanel x:Name="ErrorRow" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
-        <TextBlock x:Name="ErrorText" Style="{DynamicResource Bj.Micro}" Foreground="{DynamicResource Bj.Red}"
-                   VerticalAlignment="Center"/>
-        <Button Content="Try again" Style="{DynamicResource Bj.LinkButton}" Click="Retry_Click"/>
-      </StackPanel>
+      <!-- The retry sits inside the card it belongs to, trailing and centred on the message. -->
+      <Border x:Name="ErrorRow" Style="{DynamicResource Bj.Card}" Padding="14,8,8,8" Margin="0,0,0,8" Visibility="Collapsed">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="ErrorText" Style="{DynamicResource Bj.Caption}" Foreground="{DynamicResource Bj.Red}"
+                     VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <Button Grid.Column="1" Content="Try again" Style="{DynamicResource Bj.AccentLink}" VerticalAlignment="Center"
+                  Margin="12,0,0,0" Click="Retry_Click"/>
+        </Grid>
+      </Border>
       <ContentControl x:Name="EmptyHint" Style="{DynamicResource Bj.EmptyHint}" Visibility="Collapsed"/>
       <StackPanel x:Name="Rows"/>
     </StackPanel>

@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 
 namespace BisprBlow;
 
@@ -27,15 +26,17 @@ public partial class DashboardWindow : Window
             [DashboardSection.Dictionary] = NavDictionary, [DashboardSection.Team] = NavTeam,
             [DashboardSection.Settings] = NavSettings,
         };
-        VersionLabel.Text = "Version " + (UpdateChecker.Current ?? "dev");
         SourceInitialized += (_, _) => Chrome.Apply(this);
         Theme.ThemeChanged += OnThemeChanged;
+        UpdateChecker.Shared.PropertyChanged += OnUpdateChanged;
         Closed += (_, _) =>
         {
             Theme.ThemeChanged -= OnThemeChanged;
+            UpdateChecker.Shared.PropertyChanged -= OnUpdateChanged;
             instance = null;
         };
         OnThemeChanged();
+        ShowVersion();
     }
 
     public static void Show(DashboardSection section = DashboardSection.Home)
@@ -59,11 +60,22 @@ public partial class DashboardWindow : Window
     {
         var look = AppSettings.Shared.Appearance;
         Logo.Source = (ImageSource)FindResource(look.IsDark() ? "Bj.Logo.BlueDark" : "Bj.Logo.Blue");
-        var image = look.PaletteFor().SidebarImage;
-        SidebarImage.Source = image is null ? null : new BitmapImage(new Uri($"pack://application:,,,/Resources/{image}"));
-        SidebarImage.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
         if (IsLoaded || new WindowInteropHelper(this).Handle != 0) Chrome.Apply(this);
     });
+
+    // The check runs off the UI thread, so the label follows it through the dispatcher.
+    void OnUpdateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Dispatcher.BeginInvoke(ShowVersion);
+
+    void ShowVersion()
+    {
+        var latest = UpdateChecker.Shared.Latest;
+        VersionLabel.Text = "Version " + (UpdateChecker.Current ?? "dev");
+        VersionLabel.Visibility = latest is null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateButton.Content = $"Update to {latest}";
+    }
+
+    void OnUpdate(object sender, RoutedEventArgs e) => UpdateChecker.Shared.OpenRelease();
 
     void NavChecked(object sender, RoutedEventArgs e)
     {

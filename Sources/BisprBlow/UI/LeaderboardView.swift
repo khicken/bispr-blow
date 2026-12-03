@@ -79,14 +79,7 @@ struct LeaderboardSection: View {
 
     private var picker: some View {
         HStack(spacing: 8) {
-            Picker("Period", selection: $period.animation(.bjSnap)) {
-                ForEach(Period.allCases) { candidate in
-                    Text(candidate.label).tag(candidate)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            SegmentedControl(options: Period.allCases, selection: $period, label: \.label)
             if loading {
                 ProgressView().controlSize(.small)
             }
@@ -96,12 +89,7 @@ struct LeaderboardSection: View {
     @ViewBuilder
     private var board: some View {
         if let note {
-            HStack(spacing: 10) {
-                EmptyHint(text: note)
-                Button("Try again") { Task { await reload() } }
-                    .buttonStyle(QuietButtonStyle())
-                    .disabled(loading)
-            }
+            EmptyHint(text: note, retry: { Task { await reload() } }, retryDisabled: loading)
         } else if rows.isEmpty && loadedOnce && !loading {
             EmptyHint(text: "Nothing on the board \(period.emptyPhrase). \(AppSettings.shared.holdHint).")
         } else {

@@ -97,7 +97,7 @@ fi
 # A Developer ID cert wins when the machine has one: it is the only signature that opens on a
 # stranger's Mac, and notarization requires it plus the hardened runtime. Everything else is the
 # local-iteration path, where the point of a stable identity is only that TCC keeps its grants.
-IDENTITY="BisprBlow Dev"
+IDENTITY="${DEV_SIGN_IDENTITY:-BisprBlow Dev}"
 HARDEN=()
 DEVID=$(security find-identity -v -p codesigning 2>/dev/null \
     | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
@@ -142,11 +142,10 @@ DEST=/Applications/BisprBlow.app
 # A .pkg install leaves the bundle root-owned, and the rm below then fails halfway through it.
 if [ -e "$DEST" ] && [ ! -w "$DEST" ]; then
     echo "$DEST belongs to root — the installer put it there. Hand it back with:" >&2
-    echo "  sudo rm -rf $DEST && sudo pkgutil --forget com.bisprblow.app" >&2
+    echo "  sudo rm -rf $DEST && sudo pkgutil --forget com.bisprblow.app.app" >&2
     exit 1
 fi
 pkill -x BisprBlow 2>/dev/null || true
-pkill -x BisprBlow 2>/dev/null || true  # the binary's own pre-rename name
 sleep 1
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"

@@ -26,6 +26,8 @@ public partial class LeaderboardView : UserControl
     public LeaderboardView()
     {
         InitializeComponent();
+        Periods.Items = PeriodList.Select(p => p.Label).ToList();
+        Periods.SelectedIndex = Array.FindIndex(PeriodList, p => p.Period == period);
         if (!CloudConfig.Ready) Visibility = Visibility.Collapsed;
         Loaded += (_, _) =>
         {
@@ -88,7 +90,6 @@ public partial class LeaderboardView : UserControl
         Board.Visibility = Show(signedIn && org != null);
         if (!signedIn || org == null) return;
 
-        BuildPeriods();
         ErrorRow.Visibility = Show(error != null);
         ErrorText.Text = error ?? "";
         var empty = error == null && loadedOnce && rows.Count == 0;
@@ -101,27 +102,14 @@ public partial class LeaderboardView : UserControl
         BuildRows(Cloud.Session!.UserID);
     }
 
-    void BuildPeriods()
+    void OnPeriod(object? sender, EventArgs e)
     {
-        Periods.Children.Clear();
-        foreach (var (key, label) in PeriodList)
-        {
-            var button = new Button
-            {
-                Content = label,
-                Margin = new Thickness(4, 0, 0, 0),
-                Style = (Style)FindResource(key == period ? "Bj.PrimaryButton" : "Bj.SecondaryButton"),
-            };
-            button.Click += (_, _) =>
-            {
-                if (period == key) return;
-                period = key;
-                loadedOnce = false;
-                Refresh();
-                Reload();
-            };
-            Periods.Children.Add(button);
-        }
+        var key = PeriodList[Periods.SelectedIndex].Period;
+        if (period == key) return;
+        period = key;
+        loadedOnce = false;
+        Refresh();
+        Reload();
     }
 
     void BuildRows(Guid me)

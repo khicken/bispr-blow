@@ -652,4 +652,269 @@
       </Setter.Value>
     </Setter>
   </Style>
+
+  <!-- ===== Quiet accent text button: "Try again". Tinted on hover, full padded hit area. ===== -->
+  <Style x:Key="Bj.AccentLink" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FontFamily" Value="{DynamicResource Bj.Font}"/>
+    <Setter Property="FontSize" Value="{StaticResource Bj.SizeCaption}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Foreground" Value="{DynamicResource Bj.AccentText}"/>
+    <Setter Property="Padding" Value="10,6"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <Border x:Name="Tint" Background="{DynamicResource Bj.BlueSoft}" CornerRadius="8" Opacity="0"/>
+            <Border x:Name="Ring" BorderBrush="{DynamicResource Bj.Blue}" BorderThickness="1" CornerRadius="8" Opacity="0"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Trigger.EnterActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Tint" Storyboard.TargetProperty="Opacity" To="1"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Tint" Storyboard.TargetProperty="Opacity" To="0"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.7"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Tint" Property="Opacity" Value="0.6"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.4"/>
+              <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Destructive primary: the same capsule as Primary, in red. -->
+  <Style x:Key="Bj.DangerButton" TargetType="Button" BasedOn="{StaticResource Bj.PrimaryButton}">
+    <Setter Property="Foreground" Value="{DynamicResource Bj.OnHero}"/>
+    <Setter Property="Background" Value="{DynamicResource Bj.Red}"/>
+  </Style>
+
+  <!-- The sidebar's "Update to X": the version text, promoted to a button while a newer release exists. -->
+  <Style x:Key="Bj.UpdateButton" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FontFamily" Value="{DynamicResource Bj.Font}"/>
+    <Setter Property="FontSize" Value="{StaticResource Bj.SizeMicro}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource Bj.AccentText}"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <Border Background="{DynamicResource Bj.BlueSoft}" CornerRadius="14"/>
+            <Border x:Name="Hover" Background="{DynamicResource Bj.Blue}" CornerRadius="14" Opacity="0"/>
+            <Border x:Name="Ring" BorderBrush="{DynamicResource Bj.Blue}" BorderThickness="1" CornerRadius="14" Opacity="0"/>
+            <StackPanel Orientation="Horizontal" Margin="10,6">
+              <TextBlock x:Name="Arrow" Text="&#xE74B;" Style="{StaticResource Bj.Icon}" FontSize="{StaticResource Bj.SizeMicro}"
+                         Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center">
+                <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
+              </TextBlock>
+              <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+            </StackPanel>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Trigger.EnterActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0.16"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                  <DoubleAnimation Storyboard.TargetName="Arrow" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="1.5"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                  <DoubleAnimation Storyboard.TargetName="Arrow" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.7"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.28"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ===== Option row: one of a few exclusive choices in a dialog. Content is the name, Tag the figure on
+         the right. The whole row is the target. ===== -->
+  <Style x:Key="Bj.OptionRow" TargetType="RadioButton">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FontFamily" Value="{DynamicResource Bj.Font}"/>
+    <Setter Property="FontSize" Value="{StaticResource Bj.SizeBody}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Bj.Ink}"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <Border x:Name="Fill" Background="{DynamicResource Bj.SurfaceActive}" CornerRadius="8" Opacity="0"/>
+            <Border x:Name="Ring" BorderBrush="{DynamicResource Bj.Blue}" BorderThickness="1" CornerRadius="8" Opacity="0"/>
+            <Grid Margin="12,10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Grid Width="16" Height="16" VerticalAlignment="Center">
+                <Ellipse x:Name="Outer" Stroke="{DynamicResource Bj.InkSubtle}" StrokeThickness="1.5"/>
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Bj.Blue}" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                  <Ellipse.RenderTransform><ScaleTransform ScaleX="0.4" ScaleY="0.4"/></Ellipse.RenderTransform>
+                </Ellipse>
+              </Grid>
+              <ContentPresenter Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+              <TextBlock Grid.Column="2" Text="{TemplateBinding Tag}" Style="{StaticResource Bj.Caption}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            </Grid>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Opacity" Value="0.5"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.5"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Fill" Property="Opacity" Value="1"/>
+              <Setter TargetName="Outer" Property="Stroke" Value="{DynamicResource Bj.Blue}"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Trigger.EnterActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource Bj.Snap}"/>
+                  <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                  <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1"
+                                   Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource Bj.Snap}"/>
+                  <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.4"
+                                   Duration="{StaticResource Bj.Snap}"/>
+                  <DoubleAnimation Storyboard.TargetName="Dot" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.4"
+                                   Duration="{StaticResource Bj.Snap}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Cursor" Value="Arrow"/>
+              <Setter Property="Opacity" Value="0.45"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ===== Segmented control: a track, a sliding pill under the chosen segment, hover on the rest. The
+         segments are built by the control from Items; this is only the frame. ===== -->
+  <Style TargetType="local:SegmentedControl">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Focusable" Value="True"/>
+    <Setter Property="IsTabStop" Value="True"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FontFamily" Value="{DynamicResource Bj.Font}"/>
+    <Setter Property="FontSize" Value="{StaticResource Bj.SizeCaption}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="local:SegmentedControl">
+          <Grid>
+            <Border x:Name="Track" Background="{DynamicResource Bj.TableHeader}" CornerRadius="10" Padding="3"
+                    BorderBrush="{DynamicResource Bj.Border}" BorderThickness="1">
+              <Grid x:Name="PART_Host">
+                <Border x:Name="PART_Pill" HorizontalAlignment="Left" CornerRadius="7" Background="{DynamicResource Bj.Field}"
+                        BorderBrush="{DynamicResource Bj.Border}" BorderThickness="1">
+                  <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                </Border>
+                <UniformGrid x:Name="PART_Items" Rows="1"/>
+              </Grid>
+            </Border>
+            <Border x:Name="Ring" BorderBrush="{DynamicResource Bj.Blue}" BorderThickness="1" CornerRadius="10" Opacity="0" IsHitTestVisible="False"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyFocus" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.7"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The page's quiet icon button (edit, delete) on a theme tile. -->
+  <Style x:Key="Bj.IconButton" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Width" Value="26"/>
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="Foreground" Value="{DynamicResource Bj.InkSecondary}"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <Border x:Name="Bd" Background="{DynamicResource Bj.Surface}" BorderBrush="{DynamicResource Bj.Border}" BorderThickness="1" CornerRadius="8" Opacity="0.92"/>
+            <TextBlock Text="{TemplateBinding Content}" Style="{StaticResource Bj.Icon}" FontSize="{StaticResource Bj.SizeCaption}"
+                       Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Bj.SurfaceActive}"/>
+              <Setter TargetName="Bd" Property="Opacity" Value="1"/>
+              <Setter Property="Foreground" Value="{DynamicResource Bj.Ink}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A colour choice: a dot in its own colour, ringed when it is the one in use. Background is the colour,
+       Tag is "True" when chosen. -->
+  <Style x:Key="Bj.ColorDot" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Width" Value="26"/>
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="Margin" Value="0,0,4,0"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Background="Transparent" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True">
+            <Grid.RenderTransform><ScaleTransform x:Name="Grow"/></Grid.RenderTransform>
+            <Ellipse x:Name="Ring" Stroke="{DynamicResource Bj.Ink}" StrokeThickness="2" Opacity="0"/>
+            <Ellipse Fill="{TemplateBinding Background}" Margin="4" Stroke="{DynamicResource Bj.Border}" StrokeThickness="1"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Tag" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Trigger.EnterActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Grow" Storyboard.TargetProperty="ScaleX" To="1.12" Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                  <DoubleAnimation Storyboard.TargetName="Grow" Storyboard.TargetProperty="ScaleY" To="1.12" Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="Grow" Storyboard.TargetProperty="ScaleX" To="1" Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                  <DoubleAnimation Storyboard.TargetName="Grow" Storyboard.TargetProperty="ScaleY" To="1" Duration="{StaticResource Bj.Snap}" EasingFunction="{StaticResource Bj.Ease}"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
 </ResourceDictionary>

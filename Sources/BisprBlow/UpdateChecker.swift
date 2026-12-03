@@ -14,6 +14,8 @@ final class UpdateChecker: ObservableObject {
     // Set only while it is genuinely newer than this build, so the banner's existence *is* the
     // answer and no view has to compare anything.
     @Published private(set) var latest: String?
+    // `--snapshot` only: shows the sidebar's update button without asking the network.
+    func stage(latest: String) { precondition(Snapshot.active); self.latest = latest }
 
     static let releasePage = URL(string: "https://github.com/khicken/bispr-blow/releases/latest")!
     private static let api = URL(string: "https://api.github.com/repos/khicken/bispr-blow/releases/latest")!

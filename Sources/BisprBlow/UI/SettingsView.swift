@@ -41,19 +41,7 @@ struct SettingsView: View {
             }
 
             settingsGroup("Appearance") {
-                // Swatches rather than a menu: a theme is the one setting whose value you can only
-                // judge by looking at it. A grid rather than a row, because five no longer fit
-                // across the content pane and the window resizes down to 760.
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 200),
-                                             spacing: 10, alignment: .leading)],
-                          alignment: .leading, spacing: 10) {
-                    ForEach(Appearance.allCases) { appearance in
-                        ThemeSwatch(appearance: appearance,
-                                    selected: settings.appearance == appearance) {
-                            withAnimation(.bjSoft) { settings.appearance = appearance }
-                        }
-                    }
-                }
+                AppearancePicker(settings: settings)
             }
 
             // Not "Transcription": nothing here reaches the recognizer, so that heading would
@@ -380,6 +368,9 @@ struct ThemeSwatch: View {
     var themeID = Appearance.current
     let appearance: Appearance
     let selected: Bool
+    // Set for a custom theme only; built-ins cannot be changed.
+    var onEdit: (() -> Void)?
+    var onDelete: (() -> Void)?
     let action: () -> Void
     @State private var hovering = false
 
@@ -405,9 +396,10 @@ struct ThemeSwatch: View {
                 preview
                     .frame(height: 96)
                 HStack(spacing: 6) {
-                    Text(appearance.rawValue)
+                    Text(appearance.name)
                         .font(.bj(TypeSize.caption, weight: .medium))
                         .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
                     Spacer(minLength: 4)
                     Image(systemName: "checkmark")
                         .font(.bj(TypeSize.micro, weight: .bold))
@@ -429,17 +421,41 @@ struct ThemeSwatch: View {
         }
         .buttonStyle(.plain)
         .handCursor()
+        .overlay(alignment: .topTrailing) {
+            if let onEdit, hovering {
+                Button(action: onEdit) {
+                    Image(systemName: "pencil")
+                        .font(.bj(TypeSize.micro, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Theme.cream.opacity(0.92)))
+                        .overlay(Circle().strokeBorder(Theme.border, lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .handCursor()
+                .padding(6)
+                .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                .help("Edit theme")
+            }
+        }
+        .contextMenu {
+            if let onEdit, let onDelete {
+                Button("Edit", action: onEdit)
+                Button("Delete", role: .destructive, action: onDelete)
+            }
+        }
         .scaleEffect(hovering && !selected ? 1.015 : 1)
         .shadow(color: Theme.ink.opacity(hovering ? 0.08 : 0), radius: 8, y: 3)
         .onHover { hovering = $0 }
         .animation(.bjHover, value: hovering)
-        .accessibilityLabel("\(appearance.rawValue) theme")
+        .accessibilityLabel("\(appearance.name) theme")
     }
 }
 
 // The app, small. Same proportions and the same parts as the real window, including the way a
-// theme with brand imagery puts it at the foot of the sidebar and fades it into the rail.
-private struct MiniWindow: View {
+// theme with a wallpaper puts it at the foot of the sidebar and fades it into the rail.
+struct MiniWindow: View {
     var themeID = Appearance.current
     let palette: Palette
 
@@ -465,12 +481,12 @@ private struct MiniWindow: View {
         .background(alignment: .bottom) {
             ZStack(alignment: .bottom) {
                 palette.surface
-                if let name = palette.sidebarImage, let image = Theme.image(name) {
+                if let image = palette.sidebarImage {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(height: 64)
-                        .mask(LinearGradient(colors: [.clear, .black.opacity(0.55)],
+                        .mask(LinearGradient(colors: [.clear, .black.opacity(0.8)],
                                              startPoint: .top, endPoint: .bottom))
                 }
             }

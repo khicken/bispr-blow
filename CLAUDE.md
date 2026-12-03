@@ -3,20 +3,19 @@
 A local dictation app for macOS. Hold your shortcut, speak, release, and
 cleaned-up text lands at your cursor. Everything runs on the machine.
 
-It is `BisprBlow` everywhere now: the SwiftPM package, target and binary,
-`Sources/BisprBlow/`, the bundle id `com.bisprblow.app`, the UserDefaults
-suite of that name, and `Application Support/BisprBlow/`. It used to be
-`BisprBlow` under the hood, and this file used to say never to touch that,
-because the suite holds the user's dictionary, bindings, theme and pill anchor
-and a rename orphans all of it. What actually moves it across is
-`defaults export <old> - | defaults import <new> -`, plus moving the support
-directory by hand — both done on this machine, nothing lost. There is no
-migration code in the app, deliberately: one user, two commands.
+It is `BisprBlow` everywhere: the SwiftPM package, target and binary, `Sources/BisprBlow/`,
+`Application Support/BisprBlow/`, and the bundle id `com.bisprblow.app`, which is also the
+UserDefaults suite and the Keychain service. The suite holds the user's dictionary, bindings, theme
+and pill anchor, so do not change the id again without a migration. `LegacyMigration.swift` copies the
+settings from the earlier id on first launch of the current one and registers the login item again.
+It does not copy the cloud session: the old Keychain item trusts only the old id, so reading it shows
+a password prompt, and users sign in again once instead. The earlier id appears only there, as
+`legacyBundleID`.
 
-The `BisprBlow Dev` signing identity keeps its name, because it is a
-certificate in the login keychain rather than anything in this repo. Changing it
-means a new cert, and TCC keys grants to the signing identity — so Accessibility,
-Microphone and Speech Recognition would all re-prompt for nothing.
+The fallback signing identity is a certificate named `BisprBlow Dev` in the login keychain, created by
+`setup-signing.sh`. `build.sh` reads the name from `DEV_SIGN_IDENTITY` and uses it only when no
+Developer ID certificate is present. TCC keys grants to the signing identity, so changing the
+certificate makes Accessibility, Microphone and Speech Recognition prompt again.
 
 Shortcuts are configurable per action — push to talk, hands-free, dictate and
 send, cancel — bound to a key plus modifiers or to a mouse button, and stored in
@@ -170,8 +169,10 @@ content in. Do not invent new spring constants per view.
 `selected` fires on the row you left as well as the one you clicked. Key it on
 a counter you bump only in the direction you care about.
 
-**A theme is a `Palette`, and that includes the type face.** Five of them:
-System, Light, Dark, World, Unhinged. Nothing draws a colour, an image or a font
+**A theme is a `Palette`, and that includes the type face.** Seven built in —
+System, Light, Dark, Aurora, Tide, Dune, Unhinged — plus the user's own (`CustomTheme`: base,
+accent, pill colours and a wallpaper photo, stored in `Application Support/BisprBlow/themes/`).
+The built-in wallpapers are drawn in code (`Wallpaper.swift`); no theme ships an image file. Nothing draws a colour, an image or a font
 that did not come out of the table in Theme.swift — `.white` behind a text field
 is how you ship a flashbang in Dark, so even that is a token (`field`), and every
 `.font(.system(size:))` is `.font(.bj(size:))` so one theme can be in Comic Sans
@@ -444,8 +445,8 @@ from Versel." shipped as "We move the frontend prod Vercel.", and "Ask Claude to
 works tree." as "Ask Claude to open dev BisprBlow repo tree." A phonetic key drops every vowel, so one
 edit between keys is a huge neighbourhood: "Says"/"git", "for"/"Vite", "the"/"dev", "any"/"JSON".
 Its licensing rule had already been patched twice — an exact hit and the two-word join each used to
-count as evidence, and the join alone caused 13 of 16 corruptions over 432 dictations ("Says Blue Jay
-for all six." → "git Northwind Vite all six."). The cost of removing it is the pair it was written
+count as evidence, and the join alone caused 13 of 16 corruptions over 432 dictations ("Says North Wind
+for all six." → "git northwind Vite all six."). The cost of removing it is the pair it was written
 for: "Robin Devy" now comes out "Robin Devi". Teach "Robin" as heard-as for Rohin instead; do not
 bring a sound-alike tier back downstream of the recognizer.
 

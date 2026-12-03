@@ -19,6 +19,7 @@ final class HistoryStore: ObservableObject {
     @Published private(set) var entries: [DictationEntry] = []
 
     private let fileURL: URL = {
+        if Snapshot.active { return Snapshot.state.appendingPathComponent("history.json") }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("BisprBlow", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -57,8 +58,14 @@ final class HistoryStore: ObservableObject {
         persist()
     }
 
-    func clear() {
-        entries = []
+    // Entries newer than `date`; nil means all of them.
+    func count(since date: Date?) -> Int {
+        guard let date else { return entries.count }
+        return entries.lazy.filter { $0.date >= date }.count
+    }
+
+    func clear(since date: Date? = nil) {
+        if let date { entries.removeAll { $0.date >= date } } else { entries = [] }
         persist()
     }
 

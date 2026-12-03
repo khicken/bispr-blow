@@ -15,32 +15,71 @@ struct Palette {
     let onAccent, accentText: Color
     // The Dictionary intro panel's gradient, dark in every theme under white text.
     let heroFrom, heroTo: Color
-    // Brand imagery by resource name, or nil where a theme wants none. Optional rather than checked
-    // per view: a surface asks for the picture it would draw and gets nothing back.
-    var sidebarImage: String?
-    var panelImage: String?
+    // The picture behind the sidebar's foot and the Dictionary panel, or nil for flat surfaces.
+    var wallpaper: Wallpaper? = nil
     // Type face, first installed wins, empty means the system face. A theme owning the font is
     // what lets one of them be a joke without every view knowing about it.
     var fontNames: [String] = []
 }
 
-// Which look is in use. Add a case, add a palette, and it appears in Settings.
-enum Appearance: String, CaseIterable, Identifiable {
-    case system = "System"
-    case light = "Light"
-    case dark = "Dark"
-    case world = "World"
-    case unhinged = "Unhinged"
+// Which look is in use. Add a case, add a palette, and it appears in Settings. A custom theme carries
+// its whole definition rather than an id, so editing the one in force makes `Appearance.current`
+// compare unequal and every view storing `themeID` redraws.
+enum Appearance: Hashable, Identifiable, RawRepresentable {
+    case system, light, dark, aurora, tide, dune, unhinged
+    case custom(CustomTheme)
+
+    static let builtIns: [Appearance] = [.system, .light, .dark, .aurora, .tide, .dune, .unhinged]
+
+    // Built-ins first, then the user's own in the order they were made.
+    static var all: [Appearance] { builtIns + CustomThemeStore.shared.themes.map(Appearance.custom) }
 
     var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        case .aurora: "Aurora"
+        case .tide: "Tide"
+        case .dune: "Dune"
+        case .unhinged: "Unhinged"
+        case .custom(let theme): theme.name
+        }
+    }
+
+    // What is stored in defaults. Built-ins by name, custom themes by id so a rename keeps them.
+    var rawValue: String {
+        if case .custom(let theme) = self { return CustomTheme.rawPrefix + theme.id.uuidString }
+        return name
+    }
+
+    // nil for a custom theme that has since been deleted; the caller picks the fallback.
+    init?(rawValue: String) {
+        if rawValue.hasPrefix(CustomTheme.rawPrefix) {
+            let id = UUID(uuidString: String(rawValue.dropFirst(CustomTheme.rawPrefix.count)))
+            guard let theme = CustomThemeStore.shared.themes.first(where: { $0.id == id }) else { return nil }
+            self = .custom(theme)
+            return
+        }
+        guard let hit = Self.builtIns.first(where: { $0.name == rawValue }) else { return nil }
+        self = hit
+    }
+
+    var isCustom: Bool {
+        if case .custom = self { return true }
+        return false
+    }
 
     // Whether this look wants dark native controls. Switches, menus, scrollbars and the traffic
     // lights are AppKit's to draw, so the palette alone would leave a dark window wearing light
     // buttons.
     var isDark: Bool {
         switch self {
-        case .dark: true
+        case .dark, .aurora, .tide: true
         case .system: AppSettings.shared.systemIsDark
+        case .custom(let theme): theme.dark
         default: false
         }
     }
@@ -50,12 +89,14 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .system: AppSettings.shared.systemIsDark ? Self.dusk : Self.paper
         case .light: Self.paper
         case .dark: Self.dusk
-        case .world: Self.brandWorld
+        case .aurora: Self.auroraPalette
+        case .tide: Self.tidePalette
+        case .dune: Self.dunePalette
         case .unhinged: Self.carnival
+        case .custom(let theme): theme.palette
         }
     }
 
-    // Matches web_frontend globals.css.
     private static let paper = Palette(
         cream: Color(hex: 0xFDFDFB),          // bg-cream
         surface: Color(hex: 0xF9FAF8),        // bg-sidebar / bg-content
@@ -113,31 +154,105 @@ enum Appearance: String, CaseIterable, Identifiable {
         heroTo: Color(hex: 0x1B4E7A)
     )
 
-    // Sampled from the brand world renders in assets/world: cyan skies, lavender clouds, magenta
-    // light. Ink goes deep violet rather than grey, and the bar violet-black so it reads as night.
-    private static let brandWorld = Palette(
-        cream: Color(hex: 0xFBF8FF),
-        surface: Color(hex: 0xF5F0FF),
-        surfaceActive: Color(hex: 0xE7DDFB),
-        tableHeader: Color(hex: 0xF0EAFD),
-        border: Color(hex: 0xDDD1F4),
-        ink: Color(hex: 0x241A47),
-        inkSecondary: Color(hex: 0x3A2C68),
-        inkTertiary: Color(hex: 0x5B4C8A),
-        inkSubtle: Color(hex: 0x9086B0),
-        blue: Color(hex: 0x2BC4DE),            // the bird
-        blueDeep: Color(hex: 0x2A1B4A),
-        red: Color(hex: 0xF0479B),             // the sky
-        green: Color(hex: 0x1FAE9C),
-        field: .white,
-        pillBackground: Color(hex: 0x241638).opacity(0.72),
-        pillWave: Color(hex: 0xB8F0FA),
-        onAccent: Color(hex: 0x1B1233),       // 8.51:1 on blue
-        accentText: Color(hex: 0x066577),     // 5.15:1 on surfaceActive
-        heroFrom: Color(hex: 0x2A1B4A),
-        heroTo: Color(hex: 0x4A2F86),
-        sidebarImage: "World_Secondary",
-        panelImage: "World_Abstract"
+    // Dusk with the northern lights up: indigo night, teal and violet curtains, a rose edge where the
+    // sun went down. Ink is lavender-white, and the accent is the aurora's green-teal, which holds
+    // 8:1 on every surface.
+    private static let auroraPalette = Palette(
+        cream: Color(hex: 0x16132A),
+        surface: Color(hex: 0x1C1833),
+        surfaceActive: Color(hex: 0x2E2852),
+        tableHeader: Color(hex: 0x221E3C),
+        border: Color(hex: 0x3A3360),
+        ink: Color(hex: 0xEEEBFA),            // 11.6:1 on surfaceActive
+        inkSecondary: Color(hex: 0xD0CBE8),
+        inkTertiary: Color(hex: 0xA9A2CC),    // 5.66:1
+        inkSubtle: Color(hex: 0x8C85B2),
+        blue: Color(hex: 0x4FE0C4),
+        blueDeep: Color(hex: 0x1B1240),
+        red: Color(hex: 0xFF7A9A),
+        green: Color(hex: 0x5EE6A8),
+        field: Color(hex: 0x27223F),
+        pillBackground: Color(hex: 0x1A1430).opacity(0.74),
+        pillWave: Color(hex: 0x7CF5D9),
+        onAccent: Color(hex: 0x10131A),       // 11.3:1 on blue
+        accentText: Color(hex: 0x6FE8D0),     // 9.17:1 on surfaceActive
+        heroFrom: Color(hex: 0x1B1240),
+        heroTo: Color(hex: 0x2C1F63),
+        wallpaper: .mesh(Mesh(
+            name: "aurora", center: UnitPoint(x: 0.62, y: 0.44),
+            sidebar: [0x1B1640, 0x2A1F5C, 0x1E2A5A,
+                      0x5B3FB8, 0x2FB8A6, 0x3A6FD0,
+                      0xB04A9E, 0x6A3BC0, 0x1FA58F],
+            panel: [0x120E2C, 0x1E1650, 0x0F2340,
+                    0x3A2A8A, 0x1D7F78, 0x2A2F7A,
+                    0x5E2A78, 0x2A1D66, 0x0F5A55]))
+    )
+
+    // The deep sea: navy water going to black below, a band of cyan light where the surface is.
+    // Surfaces carry the water's blue-green cast; the accent is the bioluminescent cyan.
+    private static let tidePalette = Palette(
+        cream: Color(hex: 0x0E1A24),
+        surface: Color(hex: 0x12212D),
+        surfaceActive: Color(hex: 0x1E3444),
+        tableHeader: Color(hex: 0x162836),
+        border: Color(hex: 0x27404F),
+        ink: Color(hex: 0xE6F1F5),            // 11.2:1 on surfaceActive
+        inkSecondary: Color(hex: 0xC4D6DE),
+        inkTertiary: Color(hex: 0x93ADB9),    // 5.47:1
+        inkSubtle: Color(hex: 0x718D9A),
+        blue: Color(hex: 0x38D2F0),
+        blueDeep: Color(hex: 0x06202E),
+        red: Color(hex: 0xFF7B72),
+        green: Color(hex: 0x4FD8A0),
+        field: Color(hex: 0x1A2C39),
+        pillBackground: Color(hex: 0x08202C).opacity(0.74),
+        pillWave: Color(hex: 0x8BEBFF),
+        onAccent: Color(hex: 0x061820),       // 10.0:1 on blue
+        accentText: Color(hex: 0x5CDCF5),     // 7.98:1 on surfaceActive
+        heroFrom: Color(hex: 0x06202E),
+        heroTo: Color(hex: 0x0D3B52),
+        wallpaper: .mesh(Mesh(
+            name: "tide", center: UnitPoint(x: 0.44, y: 0.58),
+            sidebar: [0x0A1C2A, 0x0D2A3D, 0x0A2233,
+                      0x0F4C6B, 0x1C8DB0, 0x0E5E7E,
+                      0x0B3A5A, 0x26B5C9, 0x123F6E],
+            panel: [0x05121C, 0x08202F, 0x061A26,
+                    0x0A3550, 0x0F6283, 0x093A55,
+                    0x07263D, 0x137E96, 0x0A2C4E]))
+    )
+
+    // Warm sand at the end of the day: cream and biscuit surfaces, terracotta for the accent, and a
+    // sunset of apricot and clay behind the rail. Ink is a brown-black so it sits in the warmth
+    // rather than on top of it. Terracotta takes dark ink: white on it is 3.5:1.
+    private static let dunePalette = Palette(
+        cream: Color(hex: 0xFBF6EE),
+        surface: Color(hex: 0xF6EEE2),
+        surfaceActive: Color(hex: 0xEEDFCB),
+        tableHeader: Color(hex: 0xF3E9DA),
+        border: Color(hex: 0xE0CFB8),
+        ink: Color(hex: 0x2E1F17),            // 12.1:1 on surfaceActive
+        inkSecondary: Color(hex: 0x45322A),
+        inkTertiary: Color(hex: 0x6B5244),    // 5.51:1
+        inkSubtle: Color(hex: 0x8A705F),
+        blue: Color(hex: 0xCF6E44),
+        blueDeep: Color(hex: 0x4A2216),
+        red: Color(hex: 0xAA3026),            // 5.08:1
+        green: Color(hex: 0x2F6B2B),          // 4.93:1
+        field: Color(hex: 0xFFFCF6),
+        pillBackground: Color(hex: 0x3A1E14).opacity(0.72),
+        pillWave: Color(hex: 0xFFD9B0),
+        onAccent: Color(hex: 0x1E120C),       // 5.20:1 on blue
+        accentText: Color(hex: 0x93391C),     // 5.65:1 on surfaceActive
+        heroFrom: Color(hex: 0x4A2216),
+        heroTo: Color(hex: 0x7A3A22),
+        wallpaper: .mesh(Mesh(
+            name: "dune", center: UnitPoint(x: 0.38, y: 0.52),
+            sidebar: [0xF6E7D2, 0xF2D9BC, 0xF4E2CC,
+                      0xE9B48A, 0xD9825A, 0xEFC9A0,
+                      0xC9673F, 0xE8A27A, 0xB8543A],
+            panel: [0x5A2618, 0x7A3A22, 0x4A2216,
+                    0x9A4A2A, 0xB8653C, 0x6E2E1C,
+                    0x3E1A12, 0x8A4026, 0x5C2A1A]))
     )
 
     // The joke. Bubblegum page, lime rail, hot pink accent, slime green for anything that went right,
@@ -165,6 +280,15 @@ enum Appearance: String, CaseIterable, Identifiable {
         accentText: Color(hex: 0xB80078),     // 4.81:1 on surfaceActive
         heroFrom: Color(hex: 0x3D0066),
         heroTo: Color(hex: 0x7C1FBF),
+        // Clashing on purpose. The panel is dark so the white text over it still reads.
+        wallpaper: .mesh(Mesh(
+            name: "unhinged", center: UnitPoint(x: 0.55, y: 0.45),
+            sidebar: [0xDDFB9E, 0xFF7AD9, 0x7CF5FF,
+                      0xFDE047, 0xFF00A8, 0xC6FF3D,
+                      0x8B27C9, 0x00E5FF, 0xFF6B00],
+            panel: [0x3D0066, 0x7C1FBF, 0x1B0033,
+                    0xB80078, 0x5A00A0, 0x3D0066,
+                    0x1B0033, 0x8B0055, 0x2A0050])),
         fontNames: ["Comic Sans MS", "Chalkboard SE", "Marker Felt"]
     )
 }
@@ -227,8 +351,16 @@ enum Theme {
         cached(name, extension: "svg")?.copy() as? NSImage
     }
 
-    // Brand imagery. Cached: these are photographs, and a SwiftUI body can run many times a second.
-    static func image(_ name: String) -> NSImage? { cached(name, extension: "jpg") }
+    // A wallpaper photo on disk. Cached: these are photographs, and a SwiftUI body can run many
+    // times a second. Keyed by path, and a replaced wallpaper gets a new file name, so nothing stale
+    // is ever served.
+    static func photo(at url: URL) -> NSImage? {
+        let key = url.path
+        if let hit = imageCache[key] { return hit }
+        let loaded = NSImage(contentsOf: url)
+        imageCache[key] = loaded
+        return loaded
+    }
 
     private static func cached(_ name: String, extension ext: String) -> NSImage? {
         let key = "\(name).\(ext)"
@@ -393,10 +525,17 @@ struct CapsuleButtonStyle: ButtonStyle {
         let tint: Color
         @Environment(\.isEnabled) private var isEnabled
 
+        // `onAccent` is measured against blue only. Dune's red is dark enough that the same ink
+        // reads 2.7:1 on Clear, so a fill that is not blue takes whichever ink holds better.
+        private var label: Color {
+            Theme.onAccent.contrast(with: tint) >= Theme.cream.contrast(with: tint)
+                ? Theme.onAccent : Theme.cream
+        }
+
         var body: some View {
             configuration.label
                 .font(.bj(TypeSize.body, weight: .medium))
-                .foregroundStyle(filled ? Theme.onAccent : Theme.ink)
+                .foregroundStyle(filled ? label : Theme.ink)
                 .padding(.horizontal, 16)
                 .frame(minHeight: Metric.controlHeight)
                 .background(Capsule().fill(filled ? tint : Theme.surfaceActive))

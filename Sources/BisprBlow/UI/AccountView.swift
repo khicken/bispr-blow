@@ -139,7 +139,7 @@ struct TeamCloudSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if renaming {
                         HStack(spacing: 8) {
-                            TextField("Team name", text: $draftName)
+                            TextField(bj: "Team name", text: $draftName)
                                 .bjField()
                                 .focused($nameFocused)
                                 .onAppear { nameFocused = true }
@@ -240,7 +240,7 @@ struct TeamCloudSection: View {
 
     private func field(_ prompt: String, text: Binding<String>,
                        submit: @escaping () -> Void) -> some View {
-        TextField(prompt, text: text)
+        TextField(bj: prompt, text: text)
             .bjField()
             .frame(maxWidth: .infinity)
             .onSubmit(submit)
@@ -368,6 +368,14 @@ extension View {
     }
 }
 
+extension TextField where Label == Text {
+    // The system placeholder is one fixed grey, as dark as body ink on the light themes, so an
+    // empty field read as filled in. The theme's subtle ink, as the theme editor's name field uses.
+    init(bj prompt: String, text: Binding<String>) {
+        self.init(text: text, prompt: Text(prompt).foregroundStyle(Theme.inkSubtle)) { Text(prompt) }
+    }
+}
+
 // A button title with a spinner beside it while its action runs.
 struct BusyLabel: View {
     let title: String
@@ -416,13 +424,13 @@ struct SignInView: View {
                     .foregroundStyle(Theme.red)
             }
             HStack(spacing: 8) {
-                TextField("you@company.com", text: $email)
+                TextField(bj: "you@company.com", text: $email)
                     .bjField()
                     .frame(maxWidth: .infinity)
                     .onSubmit(submit)
                     .disabled(codeSent)
                 if codeSent {
-                    TextField("Code", text: $code)
+                    TextField(bj: "Code", text: $code)
                         .monospacedDigit()
                         .bjField()
                         .frame(width: 100)

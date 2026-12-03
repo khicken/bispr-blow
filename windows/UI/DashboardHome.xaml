@@ -4,19 +4,6 @@
              xmlns:local="clr-namespace:BisprBlow">
   <local:DashboardPage x:Name="Page">
     <local:VStack Spacing="24">
-      <!-- A newer release exists. One line, on the page they already open, and only while it is true. -->
-      <Grid x:Name="Banner" Visibility="Collapsed">
-        <Border Style="{StaticResource Bj.Card}"/>
-        <Button Style="{StaticResource Bj.RowButton}" Padding="16" Click="OnUpdateClick">
-          <Button.Resources><CornerRadius x:Key="Bj.RowRadius">12</CornerRadius></Button.Resources>
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Text="&#xE896;" Style="{StaticResource Bj.Icon}" Foreground="{DynamicResource Bj.Blue}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="BannerText" Style="{StaticResource Bj.Body}" FontWeight="Medium" Margin="9,0,0,0" VerticalAlignment="Center"/>
-            <TextBlock Text="Update now" Style="{StaticResource Bj.Caption}" Margin="9,0,0,0" VerticalAlignment="Center"/>
-          </StackPanel>
-        </Button>
-      </Grid>
-
       <StackPanel x:Name="Access" Visibility="Collapsed">
         <TextBlock Text="Allow access to get started" Style="{StaticResource Bj.SectionLabel}" Margin="0,0,0,10"/>
         <Border Style="{StaticResource Bj.Card}">

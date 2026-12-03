@@ -45,6 +45,8 @@ public sealed class AppSettings : INotifyPropertyChanged
         public bool VoiceCommands { get; set; }
         public bool CheckForUpdates { get; set; } = true;
         public string Appearance { get; set; } = "System";
+        public string? CustomThemeId { get; set; }
+        public List<CustomTheme> CustomThemes { get; set; } = [];
         public bool SyncStats { get; set; }
         public bool SyncTexts { get; set; }
         public string CloudURL { get; set; } = "";
@@ -77,6 +79,8 @@ public sealed class AppSettings : INotifyPropertyChanged
         }
         s.Bindings ??= Enum.GetValues<ShortcutAction>().ToDictionary(a => a.Key(), a => a.Defaults().ToList());
         appearance = AppearanceFor(s.Appearance);
+        // A custom look whose theme is gone (a hand-edited file) is the system look, not a blank one.
+        if (appearance == Appearance.Custom && ActiveCustom is null) appearance = Appearance.System;
         systemIsDark = ReadSystemIsDark();
     }
 
@@ -167,7 +171,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     // One request to api.github.com at launch. Off, nothing is asked and nothing is sent.
     public bool CheckForUpdates { get => s.CheckForUpdates; set { s.CheckForUpdates = value; Changed(); } }
 
-    // Which look the app draws in; the only stored piece of a theme.
+    // Which look the app draws in. For Custom, CustomThemeId says which of the user's own themes.
     Appearance appearance;
     public Appearance Appearance
     {
@@ -179,6 +183,52 @@ public sealed class AppSettings : INotifyPropertyChanged
             Changed();
             Theme.Apply();
         }
+    }
+
+    // ---- Custom themes
+
+    public IReadOnlyList<CustomTheme> CustomThemes => s.CustomThemes;
+
+    public CustomTheme? ActiveCustom =>
+        s.CustomThemes.FirstOrDefault(t => t.Id.ToString() == s.CustomThemeId);
+
+    public bool IsActive(CustomTheme theme) => appearance == Appearance.Custom && s.CustomThemeId == theme.Id.ToString();
+
+    public void SelectCustom(CustomTheme theme)
+    {
+        s.CustomThemeId = theme.Id.ToString();
+        Appearance = Appearance.Custom;
+    }
+
+    // Adds a theme or replaces the one with the same id. A theme being edited repaints live if it is the
+    // one in use.
+    public void SaveCustomTheme(CustomTheme theme)
+    {
+        var next = s.CustomThemes.ToList();
+        var at = next.FindIndex(t => t.Id == theme.Id);
+        var old = at >= 0 ? next[at] : null;
+        if (at >= 0) next[at] = theme; else next.Add(theme);
+        s.CustomThemes = next;
+        Changed(nameof(CustomThemes));
+        if (old?.Wallpaper != theme.Wallpaper) DropWallpaper(old?.Wallpaper);
+        if (IsActive(theme)) Theme.Apply();
+    }
+
+    public void DeleteCustomTheme(CustomTheme theme)
+    {
+        var wasActive = IsActive(theme);
+        s.CustomThemes = s.CustomThemes.Where(t => t.Id != theme.Id).ToList();
+        Changed(nameof(CustomThemes));
+        DropWallpaper(theme.Wallpaper);
+        if (wasActive) Appearance = Appearance.System;
+    }
+
+    // The copy in the themes folder goes when no theme uses it any more.
+    void DropWallpaper(string? file)
+    {
+        if (string.IsNullOrEmpty(file) || s.CustomThemes.Any(t => t.Wallpaper == file)) return;
+        try { File.Delete(Path.Combine(Wallpaper.Folder, file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     // Whether Windows apps are in dark mode. App keeps this current from UserPreferenceChanged.
@@ -264,9 +314,11 @@ public sealed class AppSettings : INotifyPropertyChanged
         return next;
     }
 
-    // Pure so the self-check can exercise it: an unknown stored name lands on System.
+    // Pure so the self-check can exercise it: an unknown stored name lands on System. The old picture
+    // theme, under either name it was stored by, is Aurora now.
     public static Appearance AppearanceFor(string? stored) =>
-        Enum.TryParse<Appearance>(stored, out var a) ? a : stored == "World" ? Appearance.World : Appearance.System;
+        stored is not null && stored.EndsWith("World", StringComparison.Ordinal) ? Appearance.Aurora
+        : Enum.TryParse<Appearance>(stored, out var a) ? a : Appearance.System;
 
     // Display name of the binding that starts a dictation, for user-facing copy.
     public string? DictationShortcutName =>
@@ -284,7 +336,7 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     // Built-in terms, merged under the user's dictionary and never shown.
     public static readonly string[] BuiltInWords =
-        ["Bispr Blow", "BisprBlow", "Northwind", "Claude", "Anthropic", "ChatGPT", "OpenAI", "GitHub", "Supabase"];
+        ["Bispr Blow", "BisprBlow", "Claude", "Anthropic", "ChatGPT", "OpenAI", "GitHub", "Supabase"];
 
     // Terms cleanup corrects toward: dictionary, team names, roster, built-ins, so the user's casing wins.
     public IReadOnlyList<string> Vocabulary =>

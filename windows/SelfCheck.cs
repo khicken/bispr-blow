@@ -113,9 +113,9 @@ static partial class SelfCheck
         Check.Equal(Vocab(plain, AppSettings.BuiltInWords), plain);
         Check.Equal(Vocab("ask claude in github", AppSettings.BuiltInWords), "ask Claude in GitHub");
         // A join leaves its neighbours alone.
-        Check.Equal(Vocab("Says Blue Jay for all six.", ["Northwind", "git", "Vite"]), "Says Northwind for all six.");
-        Check.Equal(Vocab("not just say Blue Jay everywhere", ["Northwind", "git", "Prettier"]),
-                    "not just say Northwind everywhere");
+        Check.Equal(Vocab("Says North Wind for all six.", ["northwind", "git", "Vite"]), "Says northwind for all six.");
+        Check.Equal(Vocab("not just say North Wind everywhere", ["northwind", "git", "Prettier"]),
+                    "not just say northwind everywhere");
         // An inflection of a term is the term: "docs" must not be respelled to "doc".
         Check.Equal(Vocab("can you run the docs page locally", ["doc", "dev", "Vite"]), "can you run the docs page locally");
         // The guard is the word list, so its absence must not be silent.

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Main window ("Hub"): sidebar navigation + content pane, themed.
+// Main window ("Hub"): sidebar navigation + content pane.
 final class DashboardWindowController {
     private var window: NSWindow?
     private let controller: DictationController
@@ -133,9 +133,7 @@ struct DashboardView: View {
 
             Spacer()
 
-            Text(Self.versionLabel)
-                .font(.bj(TypeSize.micro))
-                .foregroundStyle(Theme.inkTertiary)
+            SidebarVersion(label: Self.versionLabel)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 16)
         }
@@ -145,14 +143,19 @@ struct DashboardView: View {
             // nav never sits on a picture. Themes without imagery get the flat surface.
             ZStack(alignment: .bottom) {
                 Theme.surface
-                if let name = Theme.palette.sidebarImage, let image = Theme.image(name) {
+                if let image = Theme.palette.sidebarImage {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(height: 200)
                         .frame(maxWidth: 250)
                         .clipped()
-                        .mask(LinearGradient(colors: [.clear, .black.opacity(0.4), .clear],
+                        // Strong enough that the look's shapes read, and clear at both ends so
+                        // neither the nav nor the version label sits on them.
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
+                                                     .init(color: .black.opacity(0.7), location: 0.4),
+                                                     .init(color: .black.opacity(0.7), location: 0.8),
+                                                     .init(color: .clear, location: 1)],
                                              startPoint: .top, endPoint: .bottom))
                         .padding(.bottom, 44)   // leaves the version label on flat surface
                 }
@@ -184,6 +187,45 @@ struct DashboardView: View {
             removal: .offset(y: -6).combined(with: .opacity)
         ))
         .animation(.bjSoft, value: section)
+    }
+}
+
+// The version, or while a newer release exists, the button that installs it.
+struct SidebarVersion: View {
+    var themeID = Appearance.current
+    let label: String
+    @ObservedObject private var checker = UpdateChecker.shared
+    @State private var hovering = false
+
+    var body: some View {
+        Group {
+            if let latest = checker.latest {
+                Button { AppUpdater.shared.checkForUpdates() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.bj(TypeSize.caption, weight: .medium))
+                        Text("Update to \(latest)")
+                            .font(.bj(TypeSize.caption, weight: .medium))
+                    }
+                    .foregroundStyle(Theme.accentText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Theme.blue.opacity(hovering ? 0.22 : 0.12)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .handCursor()
+                .onHover { hovering = $0 }
+                .animation(.bjHover, value: hovering)
+                .transition(.opacity)
+            } else {
+                Text(label)
+                    .font(.bj(TypeSize.micro))
+                    .foregroundStyle(Theme.inkTertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.bjSoft, value: checker.latest)
     }
 }
 

@@ -20,7 +20,6 @@ public partial class HomeView : UserControl
         {
             history.Entries.CollectionChanged += OnHistory;
             settings.PropertyChanged += OnSettings;
-            UpdateChecker.Shared.PropertyChanged += OnUpdateChanged;
             refresh.Start();
             Reload();
         };
@@ -28,7 +27,6 @@ public partial class HomeView : UserControl
         {
             history.Entries.CollectionChanged -= OnHistory;
             settings.PropertyChanged -= OnSettings;
-            UpdateChecker.Shared.PropertyChanged -= OnUpdateChanged;
             refresh.Stop();
         };
         // A slow timer: the user comes back from Settings with the switch flipped.
@@ -65,14 +63,16 @@ public partial class HomeView : UserControl
         }
     }
 
-    // Names the user's own binding: the default stops being the answer the moment they rebind it.
+    // Names the user's own binding: the default stops being the answer the moment they rebind it. Push
+    // to talk is the one that holds and double-taps; with only hands-free there is no hold.
     string Subtitle
     {
         get
         {
-            if (settings.DictationShortcutName is null) return "Set a dictation shortcut in Settings to get started.";
-            var lockHint = settings.Shortcuts(ShortcutAction.PushToTalk).Count == 0 ? "" : " Double-tap to go hands-free.";
-            return $"{settings.HoldHint}.{lockHint}";
+            if (settings.DictationShortcutName is not { } name) return "Set a dictation shortcut in Settings to get started.";
+            if (settings.Shortcuts(ShortcutAction.PushToTalk).Count > 0) return $"Hold or double-tap {name} to dictate.";
+            if (settings.Shortcuts(ShortcutAction.HandsFree).Count > 0) return $"Press {name} to start dictating, and again to finish.";
+            return $"Press {name} to dictate.";
         }
     }
 
@@ -87,21 +87,11 @@ public partial class HomeView : UserControl
         Empty.Visibility = history.Entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Content = settings.HoldPhrase is { } phrase ? $"{phrase} and say something." : "Set a dictation shortcut in Settings.";
         Access.Visibility = Permissions.MicrophoneAllowed ? Visibility.Collapsed : Visibility.Visible;
-        ShowUpdate();
     }
 
-    void ShowUpdate()
-    {
-        var latest = UpdateChecker.Shared.Latest;
-        Banner.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
-        BannerText.Text = $"BisprBlow {latest} is out";
-    }
-
-    // The sync and the update check do not run on the UI thread.
+    // The sync does not run on the UI thread.
     void OnHistory(object? s, NotifyCollectionChangedEventArgs e) => Dispatcher.BeginInvoke(Reload);
     void OnSettings(object? s, PropertyChangedEventArgs e) => Dispatcher.BeginInvoke(Reload);
-    void OnUpdateChanged(object? s, PropertyChangedEventArgs e) => Dispatcher.BeginInvoke(ShowUpdate);
 
-    void OnUpdateClick(object sender, RoutedEventArgs e) => UpdateChecker.Shared.OpenRelease();
     void OnOpenMicrophoneSettings(object sender, RoutedEventArgs e) => Permissions.OpenMicrophoneSettings();
 }

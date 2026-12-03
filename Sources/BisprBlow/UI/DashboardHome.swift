@@ -36,16 +36,16 @@ struct HomeView: View {
 
     // Names the user's own binding: "fn" stops being the answer the moment they rebind it.
     private var subtitle: String {
-        guard settings.dictationShortcutName != nil else {
+        guard let key = settings.dictationShortcutName else {
             return "Set a dictation shortcut in Settings to get started."
         }
-        let lock = settings.shortcuts(for: .pushToTalk).isEmpty ? "" : " Double-tap to go hands-free."
-        return "\(settings.holdHint).\(lock)"
+        return settings.shortcuts(for: .pushToTalk).isEmpty
+            ? "Press \(key) to dictate."
+            : "Hold or double-tap \(key) to dictate."
     }
 
     var body: some View {
         Page(title: greeting, subtitle: subtitle) {
-            UpdateBanner()
             PermissionChecklist()
 
             // One strip with hairlines between the figures: three tiles read as three buttons.
@@ -78,39 +78,6 @@ struct HomeView: View {
                     .animation(.bjSnap, value: history.entries.map(\.id))
                 }
             }
-        }
-    }
-}
-
-// A newer release exists. One line, on the page they already open, and only while it is true —
-// an update is something the user can act on, so it gets UI, while which version they run and where
-// it came from is not, so there is no section for it beyond the off switch in Settings.
-struct UpdateBanner: View {
-    var themeID = Appearance.current
-    @ObservedObject private var checker = UpdateChecker.shared
-
-    var body: some View {
-        if let latest = checker.latest {
-            Button { AppUpdater.shared.checkForUpdates() } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "arrow.down.circle")
-                        .font(.bj(TypeSize.caption))
-                        .foregroundStyle(Theme.blue)
-                    Text("BisprBlow \(latest) is out")
-                        .font(.bj(TypeSize.body, weight: .medium))
-                        .foregroundStyle(Theme.ink)
-                    Text("Update now")
-                        .font(.bj(TypeSize.caption))
-                        .foregroundStyle(Theme.inkSubtle)
-                    Spacer()
-                }
-                .card()
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .handCursor()
-            .transition(.offset(y: -6).combined(with: .opacity))
-            .animation(.bjSoft, value: latest)
         }
     }
 }
@@ -151,6 +118,8 @@ private struct StatDivider: View {
 struct EmptyHint: View {
     var themeID = Appearance.current
     let text: String
+    var retry: (() -> Void)? = nil
+    var retryDisabled = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -162,8 +131,38 @@ struct EmptyHint: View {
             Text(text)
                 .font(.bj(TypeSize.body))
                 .foregroundStyle(Theme.inkTertiary)
+            if let retry {
+                Spacer(minLength: 8)
+                RetryButton(action: retry).disabled(retryDisabled)
+            }
         }
         .card(padding: Metric.cardPad)
+    }
+}
+
+// A quiet accent text button that sits inside the card it belongs to.
+struct RetryButton: View {
+    var themeID = Appearance.current
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text("Try again")
+                .font(.bj(TypeSize.caption, weight: .medium))
+                .foregroundStyle(Theme.accentText)
+                .opacity(hovering && isEnabled ? 0.7 : 1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(hovering && isEnabled ? Theme.blueSoft : .clear))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .handCursor(isEnabled)
+        .opacity(isEnabled ? 1 : 0.4)
+        .onHover { hovering = $0 }
+        .animation(.bjHover, value: hovering)
     }
 }
 

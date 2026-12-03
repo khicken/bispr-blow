@@ -14,7 +14,11 @@ final class AppSettings: ObservableObject {
     // Named explicitly, not `.standard`: run as a bare binary the process has no bundle id, so
     // `.standard` would be a different domain than the app's and the bench would read a different
     // dictionary than the one in use.
-    private let defaults = UserDefaults(suiteName: "com.bisprblow.app") ?? .standard
+    private let defaults: UserDefaults = {
+        if Snapshot.active { return Snapshot.defaults }
+        LegacyMigration.run()
+        return UserDefaults(suiteName: "com.bisprblow.app") ?? .standard
+    }()
 
     // The only thing the user gets to say about cleanup: how much of the pause after they let go it
     // may spend. Which server is running and which model id it holds are things the app works out.
@@ -194,13 +198,14 @@ final class AppSettings: ObservableObject {
         bindings = next
     }
 
-    // "Northwind" and "World" were the two themes before there were five. The second was a
-    // deliberate pick and is kept as World; the first was the only light option there was, so having
-    // it stored says nothing about wanting light and it lands on System. Pure so the self-check can
-    // exercise it: get this wrong and every existing install silently loses its theme.
+    // Pure so the self-check can exercise it: get this wrong and every existing install silently
+    // loses its theme.
     static func appearance(stored: String?) -> Appearance {
         guard let stored else { return .system }
-        return Appearance(rawValue: stored) ?? (stored == "World" ? .world : .system)
+        // World was retired with its photographs; Aurora is its successor. A deleted custom theme
+        // has no stored match and lands on System.
+        return Appearance(rawValue: stored)
+            ?? (stored == "World" ? .aurora : .system)
     }
 
     // Pure so the self-check can exercise it. Adding a binding *steals* it from every other

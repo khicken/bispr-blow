@@ -7,7 +7,7 @@
 {"file": "c07.wav", "text": "we moved the front end from vercel to railway and the backend still runs in modal", "ms": 879}
 {"file": "c08.wav", "text": "run pnpm install then npm run dev and open localhost on port 3000", "ms": 872}
 {"file": "c09.wav", "text": "the dockerfile pins postgres 16 and the prisma migration runs before dbmate", "ms": 904}
-{"file": "c10.wav", "text": "Northwind uses livekit and vapi for voice and elevenlabs for the text to speech", "ms": 917}
+{"file": "c10.wav", "text": "northwind uses livekit and vapi for voice and elevenlabs for the text to speech", "ms": 917}
 {"file": "c11.wav", "text": "i add a playwright test that clicks the button and checks the json in the response", "ms": 849}
 {"file": "c12.wav", "text": "the swift ui view uses appkit underneath because the event tap needs it", "ms": 905}
 {"file": "c13.wav", "text": "can you ask anthropic whether claude supports this or should we try gemini or openai", "ms": 980}
@@ -22,7 +22,7 @@
 {"file": "c22.wav", "text": "wait not the staging one the prod one sorry the prod sub based project", "ms": 833}
 {"file": "c23.wav", "text": "okay so the thing is i keep saying bispr Blow and it keeps writing something else and it's kind of driving me crazy", "ms": 1224}
 {"file": "c24.wav", "text": "send an invoice to finance and cancel the meeting on thursday", "ms": 737}
-{"file": "c25.wav", "text": "what time is the demo with the Northwind team tomorrow", "ms": 750}
+{"file": "c25.wav", "text": "what time is the demo with the northwind team tomorrow", "ms": 750}
 {"file": "l01.wav", "text": "okay so here's a plan for today first i want claude to look at the transcription path in bisprBlow because apple's recognizer keeps mishearing names like claude and supabase then i want to bench a few newer models maybe parakeet maybe whisper and see which one is fastest on my mac if one of them wins on both speed and accuracy we swap it in if not we keep apple and fix the dictionary instead either way i want the numbers before we change anything", "ms": 3867}
 {"file": "l02.wav", "text": "so the bug report from yesterday was that the pill jumps when the dictation ends and i think it is the panel resizing itself not the swift ui frame could you open the pill demo file run it with the left center anchor and tell me how many points it moves then check the git log for the commit that changed the sizing options because i'm pretty sure that is where it started do not push anything yet just tell me what you find and we will decide together on slack with the christian", "ms": 3915}
 {"file": "l03.wav", "text": "i want to write a longer message to the team about the launch we're going to ship the dmj on friday and the github release will have the notes rachel hosts the website cloudflare does the dns and the download link points at the release page if anyone sees gatekeeper complain that is expected until we have a developer id so please don't tell people to strip the quarantine flag ping in the nerf if something breaks and i'll look at the sentry dashboard first thing in the morning", "ms": 3950}

@@ -94,6 +94,10 @@ enum Main {
         if CommandLine.arguments.contains("--pill-demo") {
             PillDemo.run()
         }
+        // Renders every dashboard page in each look to PNG, offscreen, from sample data.
+        if Snapshot.active {
+            Snapshot.run()
+        }
         // bench/bench.py reads the real prompts from here so they can never drift from the app.
         // Both variants, keyed the way the bench selects them: {"default": [...], "lowTouch": [...]}.
         if CommandLine.arguments.contains("--print-prompt") {

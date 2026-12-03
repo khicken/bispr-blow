@@ -19,6 +19,13 @@ final class CloudClient: ObservableObject {
         session = Keychain.load().flatMap { try? JSONDecoder().decode(CloudSession.self, from: $0) }
     }
 
+    // `--snapshot` only: a signed-in look with no Keychain and no network behind it.
+    func stage(session: CloudSession, org: CloudOrg) {
+        precondition(Snapshot.active)
+        self.session = session
+        setOrg(org)
+    }
+
     // MARK: - Auth
 
     // Step one of signing in: an email with a one-time code. `redirect_to` is for the LINK half of
@@ -385,6 +392,7 @@ final class CloudClient: ObservableObject {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
+        if Snapshot.active { throw CloudError(message: "Offline in --snapshot.") }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw CloudError(message: "No answer from the server.")
@@ -504,6 +512,7 @@ private enum Keychain {
     }
 
     static func save(_ data: Data) {
+        if Snapshot.active { return }
         delete()
         var item = query
         item[kSecValueData as String] = data
@@ -511,6 +520,8 @@ private enum Keychain {
     }
 
     static func load() -> Data? {
+        if Snapshot.active { return nil }
+        LegacyMigration.run()
         var item = query
         item[kSecReturnData as String] = true
         item[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -520,6 +531,7 @@ private enum Keychain {
     }
 
     static func delete() {
+        if Snapshot.active { return }
         SecItemDelete(query as CFDictionary)
     }
 }

@@ -201,7 +201,7 @@
 
 **Qwen3-1.7B-MLX-8bit / agent_prompt_council** 2.32s 100% recall 96% **over 1626ms budget** ok
 
-> So we have two other agents working on bispr blow but I want you to mainly be concerned about the quality of how our transcription works because there's a lot of times where I say a lot of text and it doesn't take into account that I'm trying to prompt maybe I'm trying to prompt code and it just changes my text too much and it doesn't fully understand my intent. Council our quality issues can you get a council of agents by using the debate skill and our prompt our system prompt and how our design works to give the best transcription quality just imagine you're whisper flow and we're trying to replicate whisper flow one to one
+> So we have two other agents working on northwind whisper but I want you to mainly be concerned about the quality of how our transcription works because there's a lot of times where I say a lot of text and it doesn't take into account that I'm trying to prompt maybe I'm trying to prompt code and it just changes my text too much and it doesn't fully understand my intent. Council our quality issues can you get a council of agents by using the debate skill and our prompt our system prompt and how our design works to give the best transcription quality just imagine you're whisper flow and we're trying to replicate whisper flow one to one
 
 **Qwen3-1.7B-MLX-8bit / enumerated_options** 0.93s 100% recall 100% ok
 

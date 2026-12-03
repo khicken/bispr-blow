@@ -16,10 +16,16 @@
       <!-- The cloud roster: who is on the team, and whose words can be added to mine. -->
       <StackPanel x:Name="RosterSection" Visibility="Collapsed">
         <TextBlock Text="Members" Style="{DynamicResource Bj.SectionLabel}" Margin="0,0,0,10"/>
-        <StackPanel x:Name="RosterError" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
-          <TextBlock Text="Couldn't load members." Style="{DynamicResource Bj.Micro}" Foreground="{DynamicResource Bj.Red}" VerticalAlignment="Center"/>
-          <Button Content="Try again" Style="{DynamicResource Bj.LinkButton}" Click="RetryRoster_Click"/>
-        </StackPanel>
+        <Border x:Name="RosterError" Style="{DynamicResource Bj.Card}" Padding="14,8,8,8" Margin="0,0,0,8" Visibility="Collapsed">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Couldn't load members." Style="{DynamicResource Bj.Caption}" Foreground="{DynamicResource Bj.Red}" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Content="Try again" Style="{DynamicResource Bj.AccentLink}" VerticalAlignment="Center" Margin="12,0,0,0" Click="RetryRoster_Click"/>
+          </Grid>
+        </Border>
         <ContentControl x:Name="RosterHint" Style="{DynamicResource Bj.EmptyHint}" Visibility="Collapsed"/>
         <StackPanel x:Name="RosterRows"/>
       </StackPanel>

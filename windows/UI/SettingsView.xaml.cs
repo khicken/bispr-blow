@@ -173,9 +173,83 @@ public partial class SettingsView : UserControl
     void RefreshThemes()
     {
         Themes.Children.Clear();
-        foreach (var appearance in Enum.GetValues<Appearance>())
-            Themes.Children.Add(new ThemeSwatch(appearance, settings.Appearance == appearance, () => settings.Appearance = appearance));
+        foreach (var appearance in Enum.GetValues<Appearance>().Where(a => a != Appearance.Custom))
+        {
+            // System draws both halves: it resolves to Light or Dark, so alone it would be an exact copy of
+            // whichever is in force; the pair is also the truer answer.
+            var second = appearance == Appearance.System ? Appearance.Dark.PaletteFor() : null;
+            var first = appearance == Appearance.System ? Appearance.Light.PaletteFor() : appearance.PaletteFor();
+            Themes.Children.Add(new ThemeSwatch(appearance.ToString(), first, second, settings.Appearance == appearance,
+                () => settings.Appearance = appearance));
+        }
+        foreach (var theme in settings.CustomThemes)
+        {
+            var chosen = theme;
+            var swatch = new ThemeSwatch(theme.Name, theme.ToPalette(), null, settings.IsActive(theme), () => settings.SelectCustom(chosen));
+            Themes.Children.Add(CustomTile(swatch, chosen));
+        }
+        Themes.Children.Add(new AddThemeTile(() => ThemeEditor.Open(Window.GetWindow(this))));
     }
+
+    // A custom theme's swatch with edit and delete in its corner, there while the pointer or focus is on it.
+    UIElement CustomTile(ThemeSwatch swatch, CustomTheme theme)
+    {
+        var tile = new Grid { Width = swatch.Width, Height = swatch.Height, Margin = swatch.Margin };
+        swatch.Margin = new Thickness(0);
+        tile.Children.Add(swatch);
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+                                     VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0), Opacity = 0 };
+        Button Tool(string glyph, string tip, Action click)
+        {
+            var button = new Button { Content = glyph, ToolTip = tip, Margin = new Thickness(4, 0, 0, 0) };
+            button.SetResourceReference(StyleProperty, "Bj.IconButton");
+            AutomationProperties.SetName(button, tip);
+            button.Click += (_, _) => click();
+            return button;
+        }
+        tools.Children.Add(Tool("\uE70F", "Edit theme", () => ThemeEditor.Open(Window.GetWindow(this), theme)));
+        tools.Children.Add(Tool("\uE74D", "Delete theme", () => settings.DeleteCustomTheme(theme)));
+        tile.Children.Add(tools);
+        void Show(bool on) => tools.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, (Duration)FindResource("Bj.Snap"))
+            { EasingFunction = (IEasingFunction)FindResource("Bj.Ease") });
+        tile.MouseEnter += (_, _) => Show(true);
+        tile.MouseLeave += (_, _) => Show(tile.IsKeyboardFocusWithin);
+        tile.GotKeyboardFocus += (_, _) => Show(true);
+        tile.LostKeyboardFocus += (_, _) => Show(tile.IsMouseOver);
+        return tile;
+    }
+}
+
+// The last tile in Appearance: the way in to making a theme of your own.
+sealed class AddThemeTile : Button
+{
+    public AddThemeTile(Action open)
+    {
+        Width = 156; Height = 134; Margin = new(0, 0, 10, 10);
+        Cursor = System.Windows.Input.Cursors.Hand;
+        FocusVisualStyle = null;
+        AutomationProperties.SetName(this, "Add theme");
+        Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
+        var plus = new TextBlock { Text = "\uE710", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
+        plus.SetResourceReference(StyleProperty, "Bj.Icon");
+        plus.FontSize = 18;
+        var label = new TextBlock { Text = "Add theme", FontWeight = FontWeights.Medium, Margin = new(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        label.SetResourceReference(StyleProperty, "Bj.Caption");
+        label.SetResourceReference(TextBlock.ForegroundProperty, "Bj.InkTertiary");
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { plus, label } };
+        var frame = new Border { CornerRadius = new(12), BorderThickness = new(1), Child = stack, Background = Brushes.Transparent };
+        frame.SetResourceReference(Border.BorderBrushProperty, "Bj.Border");
+        var fill = new Border { CornerRadius = new(12), Opacity = 0, IsHitTestVisible = false };
+        fill.SetResourceReference(Border.BackgroundProperty, "Bj.SurfaceActive");
+        Content = new Grid { Children = { fill, frame } };
+        MouseEnter += (_, _) => Fade(fill, 0.6);
+        MouseLeave += (_, _) => Fade(fill, 0);
+        Click += (_, _) => open();
+    }
+
+    void Fade(UIElement e, double to) => e.BeginAnimation(OpacityProperty, new DoubleAnimation(to, (Duration)FindResource("Bj.Snap"))
+        { EasingFunction = (IEasingFunction)FindResource("Bj.Ease") });
 }
 
 // A theme, shown as the thing it themes: the window at postage-stamp size (sidebar, nav, cards and the
@@ -185,40 +259,38 @@ sealed class ThemeSwatch : Button
 {
     const double W = 156, PreviewH = 96, H = 134;
 
-    public ThemeSwatch(Appearance appearance, bool selected, Action choose)
+    // `second` is drawn over the right half, for the one swatch (System) that shows two looks.
+    public ThemeSwatch(string name, Palette palette, Palette? second, bool selected, Action choose)
     {
         Width = W; Height = H; Margin = new(0, 0, 10, 10);
         Cursor = System.Windows.Input.Cursors.Hand;
         FocusVisualStyle = null;
         Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
             "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
-        AutomationProperties.SetName(this, $"{appearance} theme");
+        AutomationProperties.SetName(this, $"{name} theme");
 
         var column = new StackPanel { Width = W, Height = H };
-        // System draws both halves. It resolves to Light or Dark, so alone it would be an exact copy of
-        // whichever is in force; the pair is also the truer answer.
         var preview = new Grid { Height = PreviewH, ClipToBounds = true };
-        if (appearance == Appearance.System)
+        preview.Children.Add(MiniWindow(palette));
+        if (second is not null)
         {
-            preview.Children.Add(MiniWindow(Appearance.Light.PaletteFor()));
-            var dark = MiniWindow(Appearance.Dark.PaletteFor());
-            dark.Clip = new RectangleGeometry(new Rect(W / 2, 0, W / 2, PreviewH));
-            preview.Children.Add(dark);
+            var other = MiniWindow(second);
+            other.Clip = new RectangleGeometry(new Rect(W / 2, 0, W / 2, PreviewH));
+            preview.Children.Add(other);
         }
-        else preview.Children.Add(MiniWindow(appearance.PaletteFor()));
         column.Children.Add(preview);
 
         var label = new DockPanel { Margin = new(11, 9, 11, 9) };
-        var tick = new TextBlock { Text = "", Opacity = selected ? 1 : 0, VerticalAlignment = VerticalAlignment.Center };
+        var tick = new TextBlock { Text = "\uE73E", Opacity = selected ? 1 : 0, VerticalAlignment = VerticalAlignment.Center };
         tick.SetResourceReference(StyleProperty, "Bj.Icon");
         tick.SetResourceReference(TextBlock.ForegroundProperty, "Bj.Blue");
         tick.FontSize = 11;
         DockPanel.SetDock(tick, Dock.Right);
-        var name = new TextBlock { Text = appearance.ToString(), FontWeight = FontWeights.Medium };
-        name.SetResourceReference(StyleProperty, "Bj.Caption");
-        name.SetResourceReference(TextBlock.ForegroundProperty, "Bj.Ink");
+        var title = new TextBlock { Text = name, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
+        title.SetResourceReference(StyleProperty, "Bj.Caption");
+        title.SetResourceReference(TextBlock.ForegroundProperty, "Bj.Ink");
         label.Children.Add(tick);
-        label.Children.Add(name);
+        label.Children.Add(title);
         column.Children.Add(label);
 
         var frame = new Border { CornerRadius = new(12), BorderThickness = new(selected ? 2 : 1), Child = column, Background = Brushes.Transparent };
@@ -253,24 +325,16 @@ sealed class ThemeSwatch : Button
     static Border Capsule(Color c, double opacity, double w, double h) =>
         new() { Width = w, Height = h, CornerRadius = new(h / 2), Background = Fill(c, opacity), HorizontalAlignment = HorizontalAlignment.Left };
 
-    // The app, small. Same proportions and the same parts as the real window, including the way a
-    // theme with brand imagery puts it at the foot of the sidebar and fades it into the rail.
-    static Grid MiniWindow(Palette p)
+    // The app, small. Same proportions and the same parts as the real window, including the backdrop a
+    // gradient or wallpaper theme paints behind the rail and the page.
+    internal static Grid MiniWindow(Palette p)
     {
         var root = new Grid { Width = W, Height = PreviewH };
         root.ColumnDefinitions.Add(new() { Width = new(58) });
         root.ColumnDefinitions.Add(new());
 
         var side = new Grid { Background = Fill(p.Surface) };
-        if (p.SidebarImage is { } image)
-        {
-            side.Children.Add(new Image
-            {
-                Source = new BitmapImage(new Uri($"pack://application:,,,/Resources/{image}")), Height = 64, Stretch = Stretch.UniformToFill,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                OpacityMask = new LinearGradientBrush(Colors.Transparent, Color.FromArgb(140, 0, 0, 0), 90),
-            });
-        }
+        if (p.Sidebar is { } sidebar) side.Children.Add(new System.Windows.Shapes.Rectangle { Fill = sidebar.Build() });
         var nav = new StackPanel { Margin = new(5, 11, 5, 0) };
         nav.Children.Add(NavRow(p, true, 26));
         nav.Children.Add(NavRow(p, false, 20));
@@ -280,6 +344,7 @@ sealed class ThemeSwatch : Button
         root.Children.Add(side);
 
         var page = new Grid { Background = Fill(p.Cream) };
+        if (p.Panel is { } panel) page.Children.Add(new System.Windows.Shapes.Rectangle { Fill = panel.Build() });
         Grid.SetColumn(page, 1);
         var stack = new StackPanel { Margin = new(11, 12, 11, 0) };
         var title = Capsule(p.Ink, 0.85, 44, 5);

@@ -24,8 +24,8 @@ enum VocabPacks {
             "tokenizer", "prompt engineering", "system prompt", "Whisper", "MCP",
             "agentic", "eval", "Hugging Face", "PyTorch", "CUDA", "quantization",
         ]),
-        ("Northwind stack", [
-            "Northwind", "Next.js", "Prisma", "Supabase", "LiveKit", "middleware", "Slack",
+        ("Dev stack", [
+            "Next.js", "Prisma", "Supabase", "LiveKit", "middleware", "Slack",
             "Notion", "Sentry", "Twilio", "Deepgram", "BisprBlow",
         ]),
     ]
@@ -142,7 +142,7 @@ struct DictionaryView: View {
     // dark field the pill uses. The scrim keeps white text readable, darkest where the text is.
     @ViewBuilder
     private var introBackground: some View {
-        if let name = Theme.palette.panelImage, let image = Theme.image(name) {
+        if let image = Theme.palette.panelImage {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFill()
@@ -169,7 +169,7 @@ struct DictionaryView: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField("Add words, separated by commas", text: $newWord)
+                TextField(bj: "Add words, separated by commas", text: $newWord)
                     .bjField()
                     .onSubmit(addWord)
                     .onExitCommand { newWord = ""; note = nil }
@@ -229,7 +229,7 @@ struct DictionaryView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.bj(TypeSize.micro))
                             .foregroundStyle(Theme.inkSubtle)
-                        TextField("Search", text: $search)
+                        TextField(bj: "Search", text: $search)
                             .textFieldStyle(.plain)
                             .font(.bj(TypeSize.caption))
                             .frame(width: 130)
@@ -390,7 +390,7 @@ struct TermRow: View {
                     .font(.bj(TypeSize.body))
                     .foregroundStyle(Theme.ink)
                 if editing {
-                    TextField("Misheard as, comma separated", text: $draft)
+                    TextField(bj: "Misheard as, comma separated", text: $draft)
                         .bjField()
                         .focused($fieldFocused)
                         .onSubmit(save)

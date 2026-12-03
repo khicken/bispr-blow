@@ -6,18 +6,30 @@ using System.Windows.Threading;
 
 namespace BisprBlow;
 
+// The last row of the history list: how many more a click shows.
+public sealed record ShowMoreItem(int Next)
+{
+    public string Label => $"Show {Next} more";
+}
+
 public partial class HistoryView : UserControl
 {
+    // A hundred rows at a time: enough to scan, few enough that the page opens at once. The list
+    // virtualizes on top of this, so only the rows in view are ever built.
+    const int PageSize = 100;
+
     readonly HistoryStore history = HistoryStore.Shared;
+    int shown = PageSize;
 
     public HistoryView()
     {
         InitializeComponent();
-        List.ItemsSource = history.Entries;
         Loaded += (_, _) => { history.Entries.CollectionChanged += OnHistory; Reload(); };
         Unloaded += (_, _) => history.Entries.CollectionChanged -= OnHistory;
         Reload();
     }
+
+    ScrollViewer? Scroller => List.Template?.FindName("Scroller", List) as ScrollViewer;
 
     void Reload()
     {
@@ -25,16 +37,29 @@ public partial class HistoryView : UserControl
         Empty.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
         Header.Visibility = n == 0 ? Visibility.Collapsed : Visibility.Visible;
         Empty.Content = $"No dictations yet. {AppSettings.Shared.HoldHint}.";
-        Count.Text = n == 1 ? "1 dictation" : $"{n} dictations";
+        Count.Text = n == 1 ? "1 dictation" : $"{n:N0} dictations";
+
+        var items = new List<object>(history.Entries.Take(shown));
+        if (n > shown) items.Add(new ShowMoreItem(Math.Min(PageSize, n - shown)));
+        // A new dictation lands while the page is open; the list keeps its place rather than jumping to the top.
+        var offset = Scroller?.VerticalOffset ?? 0;
+        List.ItemsSource = items;
+        if (offset > 0) Dispatcher.BeginInvoke(() => Scroller?.ScrollToVerticalOffset(offset), DispatcherPriority.Loaded);
     }
 
     void OnHistory(object? s, NotifyCollectionChangedEventArgs e) => Dispatcher.BeginInvoke(Reload);
 
+    void OnShowMore(object sender, RoutedEventArgs e)
+    {
+        shown += PageSize;
+        Reload();
+    }
+
     void OnClear(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(Window.GetWindow(this), "This can't be undone.", "Clear all dictations?",
-                MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
-            history.Clear();
+        if (!ClearHistoryDialog.Ask(Window.GetWindow(this))) return;
+        shown = PageSize;
+        Reload();
     }
 }
 
@@ -80,6 +105,7 @@ public class HistoryRow : Control
     void Apply()
     {
         if (DataContext is not DictationEntry entry) return;
+        IsCopied = false;  // the list recycles rows, so a "Copied" must not follow the row to another dictation
         AppLabel = entry.AppName.Length == 0 ? "Unknown app" : entry.AppName;
         Stamp = StampFor(entry.Date);
         Cleaned = entry.Cleaned;

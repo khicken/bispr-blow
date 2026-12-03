@@ -5,7 +5,10 @@ import SwiftUI
 
 struct HistoryView: View {
     @ObservedObject var history: HistoryStore
-    @State private var confirmClear = false
+    @State private var showClear = false
+    // Rows on screen. The next 100 load when the last one scrolls into view.
+    @State private var visible = 100
+    private static let pageSize = 100
 
     var body: some View {
         Page(title: "History") {
@@ -15,26 +18,31 @@ struct HistoryView: View {
                 HStack {
                     SectionLabel(history.entries.count == 1 ? "1 dictation" : "\(history.entries.count) dictations")
                     Spacer()
-                    Button("Clear all") { confirmClear = true }
+                    Button("Clear\u{2026}") { showClear = true }
                         .buttonStyle(QuietButtonStyle())
                 }
-                VStack(spacing: 6) {
-                    ForEach(history.entries) { entry in
+                let shown = history.entries.prefix(visible)
+                LazyVStack(spacing: 6) {
+                    ForEach(shown) { entry in
                         HistoryRow(entry: entry, showRaw: true)
                             .transition(.asymmetric(
                                 insertion: .move(edge: .top).combined(with: .opacity),
                                 removal: .scale(scale: 0.96).combined(with: .opacity)
                             ))
+                            .onAppear {
+                                if entry.id == shown.last?.id, visible < history.entries.count {
+                                    visible += Self.pageSize
+                                }
+                            }
                     }
                 }
-                .animation(.bjSnap, value: history.entries.map(\.id))
+                // Keyed on the newest id and the count: two cheap values, not all 500 ids.
+                .animation(.bjSnap, value: history.entries.first?.id)
+                .animation(.bjSnap, value: history.entries.count)
             }
         }
-        .alert("Clear all dictations?", isPresented: $confirmClear) {
-            Button("Clear all", role: .destructive) { history.clear() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This can't be undone.")
+        .sheet(isPresented: $showClear) {
+            ClearHistorySheet(history: history) { showClear = false }
         }
     }
 }

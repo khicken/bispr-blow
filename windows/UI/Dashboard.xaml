@@ -44,6 +44,9 @@
                   </Storyboard></BeginStoryboard>
                 </Trigger.ExitActions>
               </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Pill" Property="Opacity" Value="0.6"/>
+              </Trigger>
               <!-- The selected row is the one place blue shows, and it is a tint, not a fill. -->
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Bj.BlueSoft}"/>
@@ -66,22 +69,16 @@
 
     <!-- Sidebar -->
     <Grid Background="{DynamicResource Bj.Surface}">
-      <!-- A theme with brand imagery puts it here, faded into the rail's colour so the nav never sits on a
-           picture. Themes without imagery get the flat surface. -->
-      <Image x:Name="SidebarImage" Height="200" VerticalAlignment="Bottom" Stretch="UniformToFill" Margin="0,0,0,44" Visibility="Collapsed">
-        <Image.OpacityMask>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#00000000" Offset="0"/>
-            <GradientStop Color="#66000000" Offset="0.5"/>
-            <GradientStop Color="#00000000" Offset="1"/>
-          </LinearGradientBrush>
-        </Image.OpacityMask>
-      </Image>
+      <!-- A theme with a backdrop paints it behind the nav; the rest get the flat surface (a clear wash). -->
+      <Rectangle Fill="{DynamicResource Bj.SidebarWash}" IsHitTestVisible="False"/>
       <Rectangle HorizontalAlignment="Right" Width="1" Fill="{DynamicResource Bj.Border}" Opacity="0.55"/>
 
       <DockPanel>
-        <TextBlock x:Name="VersionLabel" DockPanel.Dock="Bottom" Style="{StaticResource Bj.Micro}" Foreground="{DynamicResource Bj.InkTertiary}"
-                   Margin="18,0,0,16"/>
+        <!-- The version, until a newer release exists: then the same spot is the way to get it. -->
+        <Grid DockPanel.Dock="Bottom" Margin="18,0,0,16" HorizontalAlignment="Left">
+          <TextBlock x:Name="VersionLabel" Style="{StaticResource Bj.Micro}" Foreground="{DynamicResource Bj.InkTertiary}"/>
+          <Button x:Name="UpdateButton" Style="{StaticResource Bj.UpdateButton}" Margin="-10,-6,0,-6" Visibility="Collapsed" Click="OnUpdate"/>
+        </Grid>
         <StackPanel>
           <!-- Wordmark: 18 symbol on the nav icons' 18 column, 9 spacing putting the text on their 45 label column. -->
           <StackPanel Orientation="Horizontal" Margin="18,42,0,26">
@@ -104,6 +101,7 @@
     </Grid>
 
     <!-- Content -->
+    <Rectangle Grid.Column="1" Fill="{DynamicResource Bj.PanelWash}" IsHitTestVisible="False"/>
     <ContentControl x:Name="Host" Grid.Column="1" Focusable="False" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
       <ContentControl.RenderTransform><TranslateTransform x:Name="Rise"/></ContentControl.RenderTransform>
     </ContentControl>

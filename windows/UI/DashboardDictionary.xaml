@@ -32,14 +32,6 @@
       <Grid x:Name="Intro">
         <Border x:Name="Hero" CornerRadius="{StaticResource Bj.Radius}" ClipToBounds="True" Background="{DynamicResource Bj.HeroGradient}">
           <Grid>
-            <Border x:Name="Scrim" Visibility="Collapsed">
-              <Border.Background>
-                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                  <GradientStop Color="#9E000000" Offset="0"/>
-                  <GradientStop Color="#38000000" Offset="1"/>
-                </LinearGradientBrush>
-              </Border.Background>
-            </Border>
             <StackPanel Margin="26">
               <TextBlock Text="Teach it your words" Style="{StaticResource Bj.H1}" Foreground="{DynamicResource Bj.OnHero}"/>
               <TextBlock Text="Add the names, tools, and jargon you say often." Style="{StaticResource Bj.Body}" Foreground="{DynamicResource Bj.OnHero}"

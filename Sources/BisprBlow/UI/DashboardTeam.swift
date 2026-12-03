@@ -59,11 +59,11 @@ struct TeamView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel("Members")
             HStack(spacing: 8) {
-                TextField("Name", text: $newName)
+                TextField(bj: "Name", text: $newName)
                     .bjField()
                     .frame(maxWidth: .infinity)
                     .onSubmit(addMember)
-                TextField("Role (optional)", text: $newRole)
+                TextField(bj: "Role (optional)", text: $newRole)
                     .bjField()
                     .frame(maxWidth: .infinity)
                     .onSubmit(addMember)
@@ -114,11 +114,7 @@ struct RosterSection: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel("Members")
             if let note {
-                HStack(spacing: 10) {
-                    EmptyHint(text: note)
-                    Button("Try again") { reloadTick += 1 }
-                        .buttonStyle(QuietButtonStyle())
-                }
+                EmptyHint(text: note, retry: { reloadTick += 1 })
             } else if cloud.roster.isEmpty {
                 EmptyHint(text: loaded ? "No members yet" : "Loading members")
             } else {
@@ -210,8 +206,8 @@ struct MemberRow: View {
                     Text(note)
                         .font(.bj(TypeSize.micro))
                         .foregroundStyle(Theme.red)
-                    Button("Try again") { reload() }
-                        .buttonStyle(QuietButtonStyle())
+                    Spacer(minLength: 8)
+                    RetryButton { reload() }
                 }
             } else if let words, words.isEmpty {
                 Text("No words yet")

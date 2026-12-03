@@ -57,7 +57,8 @@ Authentication → URL Configuration → Redirect URLs → add:
 
 Miss this and Google itself succeeds while Supabase refuses the hand-back. The scheme is declared
 in `Info.plist` under `CFBundleURLTypes` and read from `CloudConfig.callbackScheme`; change one and
-you change all three.
+you change all three. The bundle id (`com.bisprblow.app`) is separate from the scheme: the scheme
+stays `bisprblow`, so this allow-list entry does not change with the id.
 
 ## Checking it from the outside
 
