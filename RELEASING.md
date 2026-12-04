@@ -56,5 +56,12 @@ there is a code-signing certificate. The version comes from the tag (`v0.2.5` ma
 untagged build keeps `<Version>` in `windows/BisprBlow.csproj`, so bump that with `Info.plist` when
 the version moves.
 
+Installed Windows apps update themselves from this zip. `UpdateChecker.cs` finds it by the name
+`BisprBlow-Windows.zip`, checks it against the SHA-256 digest GitHub lists for the asset, and needs
+`BisprBlow.exe` at the zip root, so keep the name and the flat layout. A user who unzipped into a
+folder they cannot write, such as Program Files, gets the release page instead. Test with
+`BisprBlow.exe --update-check 0.0.0 --stage`, which downloads, checks and unpacks without installing;
+the install itself logs to `%LOCALAPPDATA%\BisprBlow\update\update.log`.
+
 From a Windows machine instead: `windows\package.ps1`, then
 `gh release upload v0.2.5 .build\BisprBlow-Windows.zip`.

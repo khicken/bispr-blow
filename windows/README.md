@@ -37,7 +37,7 @@ When you change one platform, the file to change on the other has the same name.
 | `ContextDetector.swift`, `ScreenElements.swift`, `CorrectionWatcher.swift` | same names | UI Automation instead of the AX API |
 | `CloudClient.swift`, `SyncEngine.swift`, … | same names | Ported as-is over HttpClient |
 | `UI/*.swift` | `UI/*.xaml(.cs)` | WPF; theme is `Bj.*` DynamicResources (see `UI/Theme.cs`) |
-| `AppUpdater.swift` (Sparkle) | — | Not ported. `UpdateChecker` names the new version on Home and opens the release |
+| `AppUpdater.swift` (Sparkle) | `UpdateChecker.cs` | Downloads the release zip in the background, checks its SHA-256 against the release, installs on quit or from the sidebar's restart button through a small PowerShell copy script. Falls back to the release page when the install folder is not writable |
 | `Permissions.swift` | `Permissions.cs` | Only the microphone privacy switch exists on Windows |
 
 What does not come across, on purpose:

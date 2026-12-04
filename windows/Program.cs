@@ -203,15 +203,27 @@ static class Program
             case "--download-speech":
                 return await ModelDownloader.DownloadCliAsync(ModelDownloader.Speech);
 
-            // The real releases/latest request and the real comparison, against a given version.
+            // The real releases/latest request and the real comparison, against a given version. With
+            // `--stage` it also downloads, verifies and unpacks the zip, without installing it.
             case "--update-check":
             {
                 var current = Arg(args, "--update-check") ?? "0.0.0";
+                var updates = UpdateChecker.Shared;
                 Console.WriteLine($"current={current}");
-                await UpdateChecker.Shared.CheckAsync(current);
-                Console.WriteLine(UpdateChecker.Shared.Latest is { } latest
-                    ? $"latest={latest} — behind, the banner shows" : "up to date (or offline) — no banner");
-                return 0;
+                await updates.CheckAsync(current);
+                if (updates.Latest is not { } latest)
+                {
+                    Console.WriteLine("up to date (or offline) — no banner");
+                    return 0;
+                }
+                Console.WriteLine($"latest={latest} — behind, the banner shows");
+                Console.WriteLine($"url={updates.DownloadUrl}");
+                Console.WriteLine($"sha256={(updates.Digest is { } hash ? Convert.ToHexString(hash).ToLowerInvariant() : "none")}");
+                if (!args.Contains("--stage")) return 0;
+                await updates.StageAsync();
+                Console.WriteLine(updates.Stage == UpdateStage.Ready
+                    ? $"staged in {Path.Combine(UpdateChecker.Folder, latest)}" : "not staged, see log.txt");
+                return updates.Stage == UpdateStage.Ready ? 0 : 1;
             }
 
             case "--cloud-check":

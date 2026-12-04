@@ -12,6 +12,7 @@ static class SelfCheckCloud
         Sync();
         TeamDictionary();
         VersionCompare();
+        UpdateInstall();
     }
 
     // True when a redirect is not a session. Used for the shapes that must never become one.
@@ -181,5 +182,33 @@ static class SelfCheckCloud
         Check.That(!UpdateChecker.IsNewer("v0.1.9", "0.2.0"));
         Check.That(!UpdateChecker.IsNewer("nightly", "0.2.0"));
         Check.That(!UpdateChecker.IsNewer("v0.3.0", "dev"));
+    }
+
+    // The digest the release lists, and the install script's arguments: a path with spaces stays one
+    // argument, and a trailing separator is dropped because `"C:\a b\"` reads as an escaped quote.
+    static void UpdateInstall()
+    {
+        var hex = string.Concat(Enumerable.Repeat("ab", 32));
+        Check.That(UpdateChecker.ParseDigest("sha256:" + hex) is { Length: 32 } d && d[0] == 0xab);
+        Check.That(UpdateChecker.ParseDigest("SHA256:" + hex.ToUpperInvariant()) is { Length: 32 });
+        Check.That(UpdateChecker.ParseDigest("sha256:abc") is null);
+        Check.That(UpdateChecker.ParseDigest("sha512:" + hex) is null);
+        Check.That(UpdateChecker.ParseDigest("sha256:" + hex[..^2] + "zz") is null);
+        Check.That(UpdateChecker.ParseDigest(null) is null);
+
+        var args = UpdateChecker.ScriptArguments(@"C:\Users\A B\AppData\Local\BisprBlow\update\apply.ps1", 42,
+            @"C:\Users\A B\AppData\Local\BisprBlow\update\0.3.0\", @"C:\Program Tools\Bispr Blow\", relaunch: true);
+        Check.Equal(string.Join("|", args),
+            @"-NoProfile|-ExecutionPolicy|Bypass|-WindowStyle|Hidden|-File|C:\Users\A B\AppData\Local\BisprBlow\update\apply.ps1|" +
+            @"-AppPid|42|-Staging|C:\Users\A B\AppData\Local\BisprBlow\update\0.3.0|-Install|C:\Program Tools\Bispr Blow|-Relaunch|1");
+        Check.Equal(UpdateChecker.ScriptArguments("s", 1, "a", "b", relaunch: false)[^1], "0");
+
+        // A staged build must report the release it came from and beat the running one.
+        Check.That(UpdateChecker.BuildMatches("0.3.0+abc123", "0.3.0", "0.2.54"));
+        Check.That(UpdateChecker.BuildMatches("v0.3.0", "0.3.0", "0.2.54"));
+        Check.That(!UpdateChecker.BuildMatches("0.2.54+abc123", "0.3.0", "0.2.54"));
+        Check.That(!UpdateChecker.BuildMatches("0.3.0", "0.3.0", "0.3.0"));
+        Check.That(!UpdateChecker.BuildMatches(null, "0.3.0", "0.2.54"));
+        Check.That(!UpdateChecker.BuildMatches("", "0.3.0", "0.2.54"));
     }
 }

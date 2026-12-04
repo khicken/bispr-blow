@@ -49,8 +49,8 @@ public partial class App : Application
         // Wiring only: cloud sync wakes on new history entries and a slow timer, and touches the
         // network only while someone is signed in with a sync switch on.
         SyncEngine.Shared.Start();
-        // One shot at launch, and silent about every failure — see UpdateChecker.
-        if (AppSettings.Shared.CheckForUpdates) _ = UpdateChecker.Shared.CheckAsync();
+        // One shot at launch that downloads in the background, silent about every failure — see UpdateChecker.
+        if (AppSettings.Shared.CheckForUpdates) _ = UpdateChecker.Shared.CheckAndStageAsync();
 
         HandleArgs(StartupArgs, reopen: false);
         // First run: open the dashboard so setup is visible. The marker file is the Mac's
@@ -65,8 +65,20 @@ public partial class App : Application
         }
     }
 
+    // Set at logoff or shutdown, when Windows may end the install's copy half way. The update stays
+    // staged and installs at the next quit instead.
+    bool sessionEnding;
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        sessionEnding = true;
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        // Install on quit, as the Mac does. A no-op when nothing is staged or the restart button already started it.
+        if (!sessionEnding) UpdateChecker.Shared.Apply(relaunch: false);
         stopListening.Cancel();
         ShortcutMonitor.Shared.Stop();
         tray.Dispose();
@@ -121,10 +133,12 @@ public partial class App : Application
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Open Dashboard", null, (_, _) => DashboardWindow.Show());
         menu.Items.Add("Settings…", null, (_, _) => DashboardWindow.Show(DashboardSection.Settings));
+        // A download under way or staged shows on the dashboard's update button; with neither, the release page.
         menu.Items.Add("Check for Updates…", null, async (_, _) =>
         {
-            await UpdateChecker.Shared.CheckAsync();
-            UpdateChecker.Shared.OpenRelease();
+            await UpdateChecker.Shared.CheckAndStageAsync();
+            if (UpdateChecker.Shared.Stage == UpdateStage.None) UpdateChecker.Shared.OpenRelease();
+            else DashboardWindow.Show();
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(new Forms.ToolStripMenuItem(UpdateChecker.Current is { } v ? $"BisprBlow {v}" : "BisprBlow (dev build)") { Enabled = false });

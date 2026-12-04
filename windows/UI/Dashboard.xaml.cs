@@ -68,14 +68,27 @@ public partial class DashboardWindow : Window
 
     void ShowVersion()
     {
-        var latest = UpdateChecker.Shared.Latest;
+        var updates = UpdateChecker.Shared;
+        var latest = updates.Latest;
         VersionLabel.Text = "Version " + (UpdateChecker.Current ?? "dev");
         VersionLabel.Visibility = latest is null ? Visibility.Visible : Visibility.Collapsed;
         UpdateButton.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
-        UpdateButton.Content = $"Update to {latest}";
+        UpdateButton.IsEnabled = updates.Stage != UpdateStage.Downloading;
+        UpdateButton.Content = updates.Stage switch
+        {
+            UpdateStage.Downloading => $"Downloading update… {updates.Percent}%",
+            UpdateStage.Ready => $"Restart to update to {updates.StagedVersion}",
+            _ => $"Update to {latest}",
+        };
     }
 
-    void OnUpdate(object sender, RoutedEventArgs e) => UpdateChecker.Shared.OpenRelease();
+    // A staged update installs now and the app comes back on the new version; anything else is the
+    // release page, as before there was a download.
+    void OnUpdate(object sender, RoutedEventArgs e)
+    {
+        if (UpdateChecker.Shared.Apply(relaunch: true)) Application.Current.Shutdown();
+        else UpdateChecker.Shared.OpenRelease();
+    }
 
     void NavChecked(object sender, RoutedEventArgs e)
     {

@@ -125,8 +125,8 @@ public static class ModelDownloader
             .ToDictionary(e => e.GetProperty("path").GetString()!, e => e.GetProperty("size").GetInt64());
     }
 
-    // One file to one path, reporting bytes as they land.
-    static async Task<long> FetchAsync(string url, string path, Action<long> progress, CancellationToken ct)
+    // One file to one path, reporting bytes as they land. UpdateChecker fetches the release zip with it too.
+    internal static async Task<long> FetchAsync(string url, string path, Action<long> progress, CancellationToken ct)
     {
         using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
