@@ -461,19 +461,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // Built fresh on each click so the status line names the shortcut as it is now.
+    // Built fresh on each click so the no-shortcut warning reflects the bindings as they are now.
     @MainActor private func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
-        let status = AppSettings.shared.holdPhrase.map { "\($0) to dictate" } ?? "Set a shortcut in Settings"
-        menu.addItem(withTitle: status, action: nil, keyEquivalent: "").isEnabled = false
-        menu.addItem(.separator())
+        if AppSettings.shared.holdPhrase == nil {
+            menu.addItem(withTitle: "Set a shortcut in Settings", action: nil, keyEquivalent: "").isEnabled = false
+            menu.addItem(.separator())
+        }
         let open = NSMenuItem(title: "Open Dashboard", action: #selector(openDashboardFromMenu), keyEquivalent: "d")
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         let update = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesFromMenu), keyEquivalent: "")
         for item in [open, settings, update] { item.target = self; menu.addItem(item) }
         menu.addItem(.separator())
-        let version = UpdateChecker.current.map { "BisprBlow \($0)" } ?? "BisprBlow (dev build)"
-        menu.addItem(withTitle: version, action: nil, keyEquivalent: "").isEnabled = false
         menu.addItem(withTitle: "Quit BisprBlow",
                      action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu

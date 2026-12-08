@@ -128,9 +128,11 @@ public partial class App : Application
     static void FillStatusMenu(Forms.ContextMenuStrip menu)
     {
         menu.Items.Clear();
-        var status = AppSettings.Shared.HoldPhrase is { } phrase ? $"{phrase} to dictate" : "Set a shortcut in Settings";
-        menu.Items.Add(new Forms.ToolStripMenuItem(status) { Enabled = false });
-        menu.Items.Add(new Forms.ToolStripSeparator());
+        if (AppSettings.Shared.HoldPhrase is null)
+        {
+            menu.Items.Add(new Forms.ToolStripMenuItem("Set a shortcut in Settings") { Enabled = false });
+            menu.Items.Add(new Forms.ToolStripSeparator());
+        }
         menu.Items.Add("Open Dashboard", null, (_, _) => DashboardWindow.Show());
         menu.Items.Add("Settings…", null, (_, _) => DashboardWindow.Show(DashboardSection.Settings));
         // A download under way or staged shows on the dashboard's update button; with neither, the release page.
@@ -141,7 +143,6 @@ public partial class App : Application
             else DashboardWindow.Show();
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(new Forms.ToolStripMenuItem(UpdateChecker.Current is { } v ? $"BisprBlow {v}" : "BisprBlow (dev build)") { Enabled = false });
         menu.Items.Add("Quit BisprBlow", null, (_, _) => Current.Shutdown());
     }
 
