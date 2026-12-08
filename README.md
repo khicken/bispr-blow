@@ -75,3 +75,7 @@ cd bispr-blow
 ## Found a bug?
 
 Open an issue with what you said and what showed up instead. That's usually enough to fix it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
