@@ -39,7 +39,13 @@ A few things worth knowing:
 
 - **Teach it your words.** Names and jargon go in the Dictionary, so they come out spelled right.
 - **Everything is saved.** History keeps each dictation, and clicking one copies it again.
-- **Pick a look.** There are five themes, including one that is deliberately a bit much.
+- **Pick a look.** There are seven themes, including one that is deliberately a bit much, or make your own.
+
+## How it was picked
+
+The speech engine was chosen from 28 tested on the same clips. BisprBlow scores 10.3% word error
+rate and has text 94 ms after you let go. The numbers, and how BisprBlow compares with other
+dictation apps, are on the [benchmarks page](https://kalebkim.com/bisprblow/benchmarks).
 
 ## Install
 

@@ -45,6 +45,9 @@ claims he did not make, such as an exception or a caveat about a feature.
 **Never name another product or company in user-facing text.** This includes the app, the
 website, the demo and the FAQ. No Supabase, Slack, NVIDIA, Qwen, Wispr Flow or similar. Say
 "a small open model" or "your team chat". Code, comments and bench notes may name them.
+Exception (Kaleb, 2026-12-08): the website's benchmarks page (`/bisprblow/benchmarks`) may name
+other apps and models, because a comparison that names nothing does not rank or get cited.
+Every named claim there needs a source or our own measurement.
 
 **A screenshot with one word ("bug", "biug") is a bug report.** Find the root cause, fix it,
 then confirm it in the real installed app. Do not explain why it happens and stop.
