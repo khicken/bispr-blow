@@ -43,8 +43,8 @@ A few things worth knowing:
 
 ## How it was picked
 
-The speech engine was chosen from 28 tested on the same clips. BisprBlow scores 10.3% word error
-rate and has text 94 ms after you let go. The numbers, and how BisprBlow compares with other
+The speech engine was chosen from 28 tested on the same clips. On those clips it scores 10.3% word error
+rate and returns the transcript 94 ms after you let go (median). The numbers, and how BisprBlow compares with other
 dictation apps, are on the [benchmarks page](https://kalebkim.com/bisprblow/benchmarks).
 
 ## Install
