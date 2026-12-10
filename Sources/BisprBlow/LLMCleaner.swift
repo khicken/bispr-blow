@@ -97,12 +97,15 @@ actor LLMCleaner {
             resolved = nil
             return (Self.ruleClean(trimmed), "rules")
         case .rejected:
-            // A guard refused: the dictation was too disfluent for the fast model, and rules would ship
-            // barely-cleaned text. One retry on the careful model — the bench says it pays.
+            // A guard refused. Disfluent speech retries once on the careful model, because rules would
+            // ship it barely cleaned. Speech with nothing for the rules to strip is already clean, and
+            // the careful model only echoes it back after 2-3 s of load and generation.
+            let rules = Self.ruleClean(trimmed)
             guard settings.cleanup == .fast,
+                  rules.lowercased() != trimmed.lowercased(),
                   let careful = await firstModel(at: endpoint, for: .accurate),
                   careful != model else {
-                return (Self.ruleClean(trimmed), "rules")
+                return (rules, "rules")
             }
             logLine("cleanup escalating to \(careful)")
             // Careful budget plus a cold-load allowance: LocalEngine holds one resident model, so
@@ -124,7 +127,7 @@ actor LLMCleaner {
             case .failed(let error):
                 logLine("escalation failed (\(error)); using rules")
             }
-            return (Self.ruleClean(trimmed), "rules")
+            return (rules, "rules")
         }
     }
 

@@ -607,9 +607,12 @@ comma too, since demonstrations outweigh instructions at this size.
 The guards are the app's own signal that a dictation was too disfluent for the fast
 model, and shipping `ruleClean` on that signal is what "chunky" feels like. The retry
 runs on the careful budget plus a cold-prefill allowance, only in Fast mode, and only
-when the careful order resolves to a genuinely different model. Exercise it with
-`--clean` (stdin `{"raw"}` → the full resolution/guards/escalation path against the
-live endpoint); the long agent-prompt bench cases trip it reliably.
+when the careful order resolves to a genuinely different model. It also runs only when
+`ruleClean` changes the transcript (a filler or a repeat). Fluent speech that the fast
+model mangled ships the rules at once: both escalations logged on 2026-12-09 were
+fluent, and the careful model returned the input verbatim after about 3 s. Exercise it
+with `--clean` (stdin `{"raw"}` → the full resolution/guards/escalation path against
+the live endpoint) and a disfluent transcript.
 
 **The in-process engine holds ONE resident model and ONE cached prompt sequence.**
 Consequences, all load-bearing: warmUp warms only the resolved model (warming the
