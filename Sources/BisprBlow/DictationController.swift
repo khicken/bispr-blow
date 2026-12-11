@@ -47,7 +47,9 @@ final class DictationController: ObservableObject {
     // Set by the "voice command" binding: act on the app that was in front at the press.
     private var commandApp: NSRunningApplication?
     // The Electron tree a voice command turned on, and the work that turns it off again.
-    private var pendingTreeClose: (pid: pid_t, work: DispatchWorkItem)?
+    private var pendingTreeClose: [pid_t: DispatchWorkItem] = [:]
+    private var treeApp: Task<NSRunningApplication?, Never>?
+    private static let treeHold: TimeInterval = 120
 
     func start() {
         monitor.onStart = { [weak self] action in
@@ -159,6 +161,18 @@ final class DictationController: ObservableObject {
         sendEnter = action == .pressEnter
         commandApp = action == .command ? NSWorkspace.shared.frontmostApplication : nil
         capturedContext = ContextDetector.current()
+        // Chromium and Electron report no focused field until their tree is on. It is turned on now
+        // and the field read again on release, so the key-down path does not wait for the tree.
+        treeApp = nil
+        if action != .command, capturedContext?.beforeCaret == nil,
+           let app = NSWorkspace.shared.frontmostApplication {
+            // The close is set now, so a cancelled dictation cannot leave the tree on.
+            treeApp = Task {
+                guard await self.holdTree(app) else { return nil }
+                self.releaseTree(app, after: Self.treeHold)
+                return app
+            }
+        }
         let device = AudioRecorder.currentInputDeviceName()
         if device != UserDefaults.standard.string(forKey: "lastMicName") {
             UserDefaults.standard.set(device, forKey: "lastMicName")
@@ -263,6 +277,15 @@ final class DictationController: ObservableObject {
                 await self.runCommand(raw, in: app)
                 self.state = .idle
                 return
+            }
+            var context = context
+            if let app = await self.treeApp?.value ?? nil {
+                self.treeApp = nil
+                // Held across a burst: each rebuild of the tree costs the app, and keeping it costs it too.
+                if await self.holdTree(app) { self.releaseTree(app, after: Self.treeHold) }
+                if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier {
+                    context = ContextDetector.current()
+                }
             }
             let llmStart = Date()
             let (cleaned, provider) = await self.cleaner.clean(raw, context: context)
@@ -401,6 +424,27 @@ final class DictationController: ObservableObject {
         }
     }
 
+    // A close still pending for this app means the tree is ours and still on.
+    private func holdTree(_ app: NSRunningApplication) async -> Bool {
+        if let pending = pendingTreeClose.removeValue(forKey: app.processIdentifier) {
+            pending.cancel()
+            return true
+        }
+        return await Task.detached { ScreenElements.openTree(app) }.value
+    }
+
+    // The write goes off main: a hung app answers it after the 6s default.
+    private func releaseTree(_ app: NSRunningApplication, after delay: TimeInterval) {
+        let pid = app.processIdentifier
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { _ = self?.pendingTreeClose.removeValue(forKey: pid) }
+            DispatchQueue.global().async { ScreenElements.closeTree(app) }
+        }
+        pendingTreeClose[pid]?.cancel()
+        pendingTreeClose[pid] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     // The front app's screen is read, one element in it is acted on, and anything Jev is unsure of
     // is asked about rather than done. Labels stay out of the log: they are someone's screen.
     private func runCommand(_ spoken: String, in app: NSRunningApplication) async {
@@ -409,31 +453,11 @@ final class DictationController: ObservableObject {
             return
         }
         let readStarted = Date()
-        // A close still pending from the last command in this app means the tree is ours and on.
         let pid = app.processIdentifier
-        let opened: Bool
-        if let pending = pendingTreeClose, pending.pid == pid {
-            pending.work.cancel()
-            pendingTreeClose = nil
-            opened = true
-        } else {
-            opened = await Task.detached { ScreenElements.openTree(app) }.value
-        }
+        let opened = await holdTree(app)
         // After the command, or after the confirm notice expires, since "Do it" presses an element.
-        // The write goes off main: a hung app answers it after the 6s default.
         var closeAfter: TimeInterval = 0
-        defer {
-            if opened {
-                let work = DispatchWorkItem { [weak self] in
-                    MainActor.assumeIsolated {
-                        if self?.pendingTreeClose?.pid == pid { self?.pendingTreeClose = nil }
-                    }
-                    DispatchQueue.global().async { ScreenElements.closeTree(app) }
-                }
-                pendingTreeClose = (pid, work)
-                DispatchQueue.main.asyncAfter(deadline: .now() + closeAfter, execute: work)
-            }
-        }
+        defer { if opened { releaseTree(app, after: closeAfter) } }
         let elements = await Task.detached { ScreenElements.read(app: app) }.value
         let readMs = Int(Date().timeIntervalSince(readStarted) * 1000)
         if let target = VoiceCommand.appNamed(in: spoken, among: elements) {
