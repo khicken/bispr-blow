@@ -248,4 +248,42 @@ extension SelfCheck {
     static func pump(_ seconds: TimeInterval) {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
+
+    // A dictation joins the text left of the caret: mid-sentence it goes in lowercase, a word
+    // stuck to the previous one gets a space, and an unreadable field changes nothing.
+    static func checkCaretJoin() {
+        let english: (String) -> Bool = { ["put", "was", "also", "the", "it"].contains($0) }
+        func fit(_ text: String, _ before: String?, _ vocabulary: [String] = []) -> String {
+            CaretJoin.fit(text, before: before, vocabulary: vocabulary, isEnglish: english)
+        }
+        precondition(fit("Was fine.", "The build ") == "was fine.")
+        precondition(fit("Also the tests.", "and it passed, ") == "also the tests.")
+        precondition(fit("Put it back.", "It broke. ") == "Put it back.")
+        precondition(fit("Put it back.", "Did it break?") == " Put it back.")
+        precondition(fit("Put it back.", "Line one\n") == "Put it back.")
+        precondition(fit("Put it back.", "He said \"done.\" ") == "Put it back.")
+        precondition(fit("I think so.", "and ") == "I think so.")
+        precondition(fit("I'm in.", "and ") == "I'm in.")
+        precondition(fit("I’ll do it.", "and ") == "I’ll do it.")
+        precondition(fit("Northwind shipped.", "and ", ["Northwind"]) == "Northwind shipped.")
+        precondition(fit("Sarah agreed.", "and ") == "Sarah agreed.")
+        precondition(fit("API calls failed.", "and ") == "API calls failed.")
+        precondition(fit("Was fine.", "the build") == " was fine.")
+        precondition(fit(", then stop.", "go") == ", then stop.")
+        precondition(fit("Was fine.", "(") == "was fine.")
+        precondition(fit("Was fine.", "@") == "was fine.")
+        precondition(fit("Was fine.", "/") == "was fine.")
+        precondition(fit("Was fine.", "a-") == "was fine.")
+        precondition(fit("Was fine.", "你好") == "was fine.")
+        precondition(fit("Was fine.", "\"") == "Was fine.")
+        precondition(fit("Put it back.", "see 5") == " put it back.")
+        precondition(fit("Was fine.", "") == "Was fine.")
+        precondition(fit("Was fine.", nil) == "Was fine.")
+        // The real word list: common words go lowercase, names the list only capitalises do not.
+        if !CaretJoin.lowercaseWords.isEmpty {
+            precondition(CaretJoin.isEnglish("was") && CaretJoin.isEnglish("also") && CaretJoin.isEnglish("put"))
+            precondition(!CaretJoin.isEnglish("sarah") && !CaretJoin.isEnglish("monday"))
+        }
+        print("caret join: ok")
+    }
 }

@@ -24,7 +24,7 @@ struct HistoryView: View {
                 let shown = history.entries.prefix(visible)
                 LazyVStack(spacing: 6) {
                     ForEach(shown) { entry in
-                        HistoryRow(entry: entry, showRaw: true)
+                        HistoryRow(entry: entry, fullText: true)
                             .transition(.asymmetric(
                                 insertion: .move(edge: .top).combined(with: .opacity),
                                 removal: .scale(scale: 0.96).combined(with: .opacity)
@@ -50,7 +50,8 @@ struct HistoryView: View {
 struct HistoryRow: View {
     var themeID = Appearance.current
     let entry: DictationEntry
-    var showRaw = false
+    // The History page shows every line; Home clips to three.
+    var fullText = false
     @State private var copied = false
     @State private var hovering = false
 
@@ -100,14 +101,8 @@ struct HistoryRow: View {
                 .font(.bj(TypeSize.body))
                 .foregroundStyle(Theme.inkSecondary)
                 .lineSpacing(2)
-                .lineLimit(showRaw ? nil : 3)
+                .lineLimit(fullText ? nil : 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if showRaw, entry.raw != entry.cleaned {
-                Text(entry.raw)
-                    .font(.bj(TypeSize.caption))
-                    .foregroundStyle(Theme.inkSubtle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
         }
         .card(padding: Metric.rowPad)
         .background(

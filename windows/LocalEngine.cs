@@ -13,7 +13,7 @@ public record ChatMessage(string Role, string Content);
 // In-process inference. The only file that talks to the inference library — everything else reaches it
 // through `LLMCleaner`, so changing runtime touches this file. GGUF through llama.cpp, because MLX is
 // Apple-only. It exists because without it every dictation degrades to unpunctuated `RuleClean`.
-// One model stays resident between dictations and is freed after `IdleUnload`.
+// One model stays resident between dictations; a large one is freed after `IdleUnload`.
 public sealed class LocalEngine
 {
     public static readonly LocalEngine Shared = new();
@@ -44,9 +44,14 @@ public sealed class LocalEngine
     // The tokens the KV cache holds for sequence 0, position i = token i.
     readonly List<LLamaToken> cached = [];
 
-    // The model is freed after this long without a completion: the 1.7B one is 1.8 GB held for a whole
-    // session otherwise. `LLMCleaner.PrepareAsync` loads it again when the shortcut is pressed.
+    // A large model is freed after this long without a completion: the 1.7B one is 1.8 GB held for a
+    // whole session otherwise. `LLMCleaner.PrepareAsync` loads it again when the shortcut is pressed.
     static readonly TimeSpan IdleUnload = TimeSpan.FromSeconds(600);
+    // A model under this size is never freed for idleness. Freeing the fast model is what made the
+    // first dictation after ten idle minutes slow on the Mac: a reload plus a re-warm, and the
+    // re-warm left the wrong prompt prefix cached. A 0.6B quant is a few hundred MB, cheap to hold.
+    const long KeepResidentBytes = 1L << 30;
+    long loadedBytes;
     // Bounds a model that starts looping. The context also has to hold the few-shot prefix.
     const int MaxTokens = 2048;
     const uint ContextSize = 6144;
@@ -175,6 +180,7 @@ public sealed class LocalEngine
             context = weights.CreateContext(parameters);
         }
         loadedId = id;
+        loadedBytes = new FileInfo(model.Path).Length;
         Log.Line($"local model loaded {id} on the {(OnGpu ? "GPU" : "CPU")} in {started.ElapsedMilliseconds}ms");
     }
 
@@ -296,6 +302,7 @@ public sealed class LocalEngine
         context = null;
         weights = null;
         loadedId = null;
+        loadedBytes = 0;
         OnGpu = false;
     }
 
@@ -310,6 +317,7 @@ public sealed class LocalEngine
         lock (unloadLock)
         {
             unload?.Cancel();
+            if (context != null && loadedBytes < KeepResidentBytes) return;
             mine = unload = new CancellationTokenSource();
         }
         _ = Task.Run(async () =>

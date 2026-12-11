@@ -207,6 +207,7 @@ public sealed class DictationController : INotifyPropertyChanged
         // Speaking again means the last dictation's edits are done, before this one's text can land beside them.
         CorrectionWatcher.Cancel();
         _ = Task.Run(cleaner.PrepareAsync);
+        _ = Task.Run(() => CaretJoin.LowercaseWords.Count);
         ActivationTrace.Mark("onStart");
         sendEnter = action == ShortcutAction.PressEnter;
         commandWindow = action == ShortcutAction.Command ? ContextDetector.ForegroundWindow() : null;
@@ -216,7 +217,8 @@ public sealed class DictationController : INotifyPropertyChanged
             // Counts, never the text: the log file is readable by anything running as the user.
             Log.Line($"context app={(read.AppName.Length == 0 ? "unknown" : read.AppName)} " +
                      $"category={read.Category} title={read.WindowTitle.Length}chars " +
-                     $"draft={read.Draft.Length}chars terms={read.DraftTerms.Count}");
+                     $"draft={read.Draft.Length}chars caret={(read.BeforeCaret is { } c ? $"{c.Length}chars" : "unread")} " +
+                     $"terms={read.DraftTerms.Count}");
             return read;
         });
         var device = AudioRecorder.CurrentInputDeviceName();
@@ -311,9 +313,13 @@ public sealed class DictationController : INotifyPropertyChanged
             if (cleaned.Length > 0)
             {
                 PlaySound(endSound);
-                if (await TextInserter.InsertAsync(cleaned, sendEnter)) WatchForCorrection(cleaned);
+                // Last step before the cursor, after every cleanup and style pass.
+                var inserted = CaretJoin.Fit(cleaned, heard.BeforeCaret, AppSettings.Shared.Vocabulary, CaretJoin.IsEnglish);
+                if (await TextInserter.InsertAsync(inserted, sendEnter)) WatchForCorrection(inserted);
                 else ShowNotice("Couldn't copy that. It's in your history.");
-                history.Add(new DictationEntry(Guid.NewGuid(), DateTime.UtcNow.AddTicks(-(DateTime.UtcNow.Ticks % TimeSpan.TicksPerSecond)), raw, cleaned, heard.AppName,
+                // What landed, minus the joining space: the row and its copy start at the words.
+                var landed = inserted.StartsWith(' ') ? inserted[1..] : inserted;
+                history.Add(new DictationEntry(Guid.NewGuid(), DateTime.UtcNow.AddTicks(-(DateTime.UtcNow.Ticks % TimeSpan.TicksPerSecond)), raw, landed, heard.AppName,
                                                heard.BundleID, provider, duration));
             }
             State = Phase.Idle;

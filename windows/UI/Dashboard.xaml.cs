@@ -7,7 +7,7 @@ using System.Windows.Media.Animation;
 
 namespace BisprBlow;
 
-public enum DashboardSection { Home, History, Dictionary, Team, Settings }
+public enum DashboardSection { Home, History, Dictionary, Team, Styles, Settings }
 
 // Main window ("Hub"): sidebar navigation + content pane. One window, reused: a second Show brings the
 // open one forward onto the page asked for.
@@ -24,7 +24,7 @@ public partial class DashboardWindow : Window
         {
             [DashboardSection.Home] = NavHome, [DashboardSection.History] = NavHistory,
             [DashboardSection.Dictionary] = NavDictionary, [DashboardSection.Team] = NavTeam,
-            [DashboardSection.Settings] = NavSettings,
+            [DashboardSection.Styles] = NavStyles, [DashboardSection.Settings] = NavSettings,
         };
         SourceInitialized += (_, _) => Chrome.Apply(this);
         Theme.ThemeChanged += OnThemeChanged;
@@ -100,6 +100,7 @@ public partial class DashboardWindow : Window
             DashboardSection.History => new HistoryView(),
             DashboardSection.Dictionary => new DictionaryView(),
             DashboardSection.Team => new DashboardTeam(),
+            DashboardSection.Styles => new StylesView(),
             _ => new SettingsView(),
         };
         if (!SystemParameters.ClientAreaAnimation || !IsLoaded) return;

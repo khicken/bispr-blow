@@ -9,12 +9,14 @@ static class SelfCheckText
     public static void Run()
     {
         LowercaseSentences();
+        Styles();
         LowTouchInvariant();
         Corrections();
         VoiceCommands();
         FieldLabel();
         HistoryRoundTrip();
         NumberedList();
+        DisfluencyRules();
     }
 
     // The three kinds of word that must survive lowercasing sentence starts: the failure that matters
@@ -45,6 +47,41 @@ static class SelfCheckText
         Check.Equal(Lower("One thing\nTwo things"), "one thing\ntwo things");
         Check.Equal(Lower(""), "");
         Check.Equal(Lower("   Spaced   out  "), "   spaced   out  ");
+    }
+
+    // The three styles, the old switches' migration, and which context a window lands in.
+    static void Styles()
+    {
+        string[] vocab = ["Kubernetes"];
+        var text = "Thanks for the update. I'll ask Kubernetes about it.";
+        Check.Equal(LLMCleaner.ApplyStyle(text, WritingStyle.Formal, vocab), text);
+        Check.Equal(LLMCleaner.ApplyStyle("Ship it", WritingStyle.Formal, vocab), "Ship it.");
+        Check.Equal(LLMCleaner.ApplyStyle("Did it work?", WritingStyle.Formal, vocab), "Did it work?");
+        Check.Equal(LLMCleaner.ApplyStyle("One\nTwo", WritingStyle.Formal, vocab), "One\nTwo");
+        Check.Equal(LLMCleaner.ApplyStyle("Ship it. I think Sam agrees.", WritingStyle.VeryCasual, vocab), "ship it. I think Sam agrees");
+        Check.Equal(LLMCleaner.ApplyStyle("Kubernetes is down.", WritingStyle.VeryCasual, vocab), "Kubernetes is down");
+        Check.Equal(LLMCleaner.ApplyStyle(text, WritingStyle.Casual, vocab), "Thanks for the update. I'll ask Kubernetes about it");
+        Check.Equal(LLMCleaner.ApplyStyle(text, WritingStyle.VeryCasual, vocab), "thanks for the update. I'll ask Kubernetes about it");
+        // A question mark is the speaker's, in every style.
+        Check.Equal(LLMCleaner.ApplyStyle("Are you in?", WritingStyle.Casual, vocab), "Are you in?");
+
+        Check.Equal(AppSettings.MigratedStyle(lowercase: true, period: true), WritingStyle.VeryCasual);
+        Check.Equal(AppSettings.MigratedStyle(lowercase: true, period: false), WritingStyle.VeryCasual);
+        Check.Equal(AppSettings.MigratedStyle(lowercase: false, period: true), WritingStyle.Formal);
+        Check.Equal(AppSettings.MigratedStyle(lowercase: false, period: false), (WritingStyle?)null);
+
+        Check.Equal(WritingStyle.Formal.Label(), "Formal.");
+        Check.Equal(WritingStyle.Casual.Label(), "Casual");
+        Check.Equal(WritingStyle.VeryCasual.Label(), "very casual");
+
+        Check.Equal(new AppContext("slack", "Slack", "").Place, StyleContext.Messages);
+        Check.Equal(new AppContext("OUTLOOK", "Outlook", "Inbox").Place, StyleContext.Email);
+        Check.Equal(new AppContext("thunderbird", "Thunderbird", "").Place, StyleContext.Email);
+        Check.Equal(new AppContext("chrome", "Chrome", "Inbox (3) - me@example.com - Gmail").Place, StyleContext.Email);
+        Check.Equal(new AppContext("chrome", "Chrome", "Docs").Place, StyleContext.Other);
+        Check.Equal(new AppContext("Code", "VS Code", "main.cs").Place, (StyleContext?)null);
+        Check.Equal(new AppContext("WindowsTerminal", "Terminal", "").Place, (StyleContext?)null);
+        Check.Equal(new AppContext("notepad", "Notepad", "").Place, (StyleContext?)StyleContext.Other);
     }
 
     // The coding path promises the model may only delete, repunctuate and respell; `RewordsContent`
@@ -243,5 +280,59 @@ static class SelfCheckText
         foreach (var text in prose) Check.That(List(text) == text, "became a list: " + text);
         // Already formatted, by the model or the speaker.
         Check.Equal(List("Steps:\n1. Build\n2. Ship"), "Steps:\n1. Build\n2. Ship");
+    }
+
+    // Filler "like", stutters and closed-class self-corrections that history.json showed surviving
+    // (2026-12-10, memory/cleanup-quality.md), and the real uses of "like" that must not go.
+    // Mirrors `checkDisfluencyRules` in SelfCheckText.swift.
+    static void DisfluencyRules()
+    {
+        static string Rules(string s) => LLMCleaner.RuleClean(s, corrections: true);
+        static string Post(string s) => LLMCleaner.StripFillers(s);
+        static string Model(string s) => LLMCleaner.StripFillers(s, LLMCleaner.RepeatMode.Cautious);
+        Check.Equal(Model("It was the the tests"), "It was the tests");
+        Check.Equal(Model("I had had enough"), "I had had enough");
+        Check.Equal(Model("She knew that that was true"), "She knew that that was true");
+        Check.Equal(Model("It was really really slow"), "It was really really slow");
+        Check.Equal(Model("Will will arrive Friday"), "Will will arrive Friday");
+        Check.Equal(Model("No no no, stop"), "No no no, stop");
+        Check.Equal(Model("It is what it is is fine"), "It is what it is is fine");
+        Check.Equal(LLMCleaner.StripFillers("the the tests", LLMCleaner.RepeatMode.Off), "the the tests");
+        Check.Equal(Rules("it costs thirty five, no, forty"), "It costs thirty five, no, forty");
+        Check.Equal(Rules("it costs twenty-one, no, thirty"), "It costs twenty-one, no, thirty");
+        Check.Equal(Post("sometimes they say like like, but why"), "sometimes they say like, but why");
+        Check.Equal(Rules("I keep, like, like, messing it up."), "I keep messing it up.");
+        Check.Equal(Post("an option to like um like add or remove"), "an option to like add or remove");
+        Check.Equal(Post("like a simulation simulation view"), "like a simulation view");
+        Check.Equal(Post("send me a link to that that spins it up"), "send me a link to that spins it up");
+        Check.Equal(Rules("I, I think we should ship it"), "I think we should ship it");
+        Check.Equal(Rules("the the tests pass"), "The tests pass");
+        Check.Equal(Rules("Yep, yep."), "Yep, yep.");
+        Check.Equal(Rules("Hello, hello."), "Hello, hello.");
+        Check.Equal(Rules("It was really, really slow."), "It was really, really slow.");
+        Check.Equal(Post("Like you're just putting random text here."), "You're just putting random text here.");
+        Check.Equal(Post("We are spending. Like why can't we cut it?"), "We are spending. Why can't we cut it?");
+        Check.Equal(Post("It looks bad. Like make it read more natural."), "It looks bad. Make it read more natural.");
+        Check.Equal(Post("and like we're not done"), "and we're not done");
+        Check.Equal(Post("so the agents can like easily use that"), "so the agents can easily use that");
+        Check.Equal(Post("it is like really slow"), "it is really slow");
+        Check.Equal(Post("you are gonna like actually provide data"), "you are gonna actually provide data");
+        string[] keep =
+        [
+            "I like it.", "It looks like rain.", "Do it like this.", "Like this customer issue.",
+            "Like I said, it works.", "Like we did last time.", "I would like to go.",
+            "It sounds like really bad news.", "I used to like really spicy food.",
+            "You can like really obscure bands.", "People like you.", "Something like that.",
+            "Feels like a bug.", "Try it and like it.", "Like what?",
+        ];
+        foreach (var text in keep) Check.That(Rules(text) == text, "real like eaten: " + text);
+        Check.Equal(Rules("send it Tuesday, no, Wednesday"), "Send it Wednesday");
+        Check.Equal(Rules("meet at 2 actually 3"), "Meet at 3");
+        Check.Equal(Rules("we need two, no, three, sorry, four servers"), "We need four servers");
+        Check.Equal(LLMCleaner.RuleClean("send it Tuesday, no, Wednesday"), "Send it Tuesday, no, Wednesday");
+        Check.Equal(Rules("There's one, no one else."), "There's one, no one else.");
+        Check.Equal(Rules("Is it Tuesday? No, Wednesday."), "Is it Tuesday? No, Wednesday.");
+        Check.Equal(Rules("Friday, no meetings."), "Friday, no meetings.");
+        Check.Equal(Rules("We could do Redis, or actually Postgres."), "We could do Redis, or actually Postgres.");
     }
 }

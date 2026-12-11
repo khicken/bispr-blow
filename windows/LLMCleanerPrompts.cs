@@ -224,7 +224,7 @@ public partial class LLMCleaner
     }
 
     // The trailing period is the model's habit, not something the speaker said, and reads as noise on
-    // a short dictation. Off by default via `AppSettings.EndWithPeriod`. Only a lone final "." comes
+    // a short dictation. Applied by the Casual and very casual styles (`ApplyStyle`). Only a lone final "." comes
     // off: question marks and exclamations carry meaning.
     public static string DroppingTrailingPeriod(string text) =>
         text.EndsWith('.') && !text.EndsWith("..", StringComparison.Ordinal) ? text[..^1] : text;

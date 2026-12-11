@@ -8,12 +8,15 @@ namespace BisprBlow;
 public enum AppCategory { Messaging, Coding, Writing, Browser, General }
 
 // BundleID is the process name ("Code", "WindowsTerminal", "chrome"), the nearest thing Windows has.
-public record AppContext(string BundleID, string AppName, string WindowTitle, string Draft = "", string FieldLabel = "")
+public record AppContext(string BundleID, string AppName, string WindowTitle, string Draft = "", string FieldLabel = "",
+    string? BeforeCaret = null)
 {
     // Text already sitting in the field being dictated into (Draft) steers both the recognizer and
     // cleanup toward the topic and register the user is mid-way through. FieldLabel is what the field
     // calls itself — a placeholder, label or description ("Message #general"), often the only thing a
-    // field exposes when empty, which is when the draft has nothing to give.
+    // field exposes when empty, which is when the draft has nothing to give. BeforeCaret is up to 200
+    // characters left of the caret, untrimmed, or null when the field does not say where its caret is;
+    // CaretJoin fits the dictation to it.
 
     static readonly string[] Messaging = ["teams", "ms-teams", "discord", "slack", "whatsapp", "telegram", "signal", "messenger"];
     static readonly string[] Coding =
@@ -23,6 +26,7 @@ public record AppContext(string BundleID, string AppName, string WindowTitle, st
         "idea64", "pycharm64", "webstorm64", "rider64", "clion64", "goland64", "phpstorm64", "rubymine64", "studio64",
     ];
     static readonly string[] Writing = ["outlook", "olk", "winword", "notion", "obsidian", "onenote", "thunderbird", "notepad"];
+    static readonly string[] Email = ["outlook", "olk", "hxoutlook", "mail", "thunderbird"];
     static readonly string[] Browsers = ["msedge", "chrome", "firefox", "brave", "arc", "dia", "opera", "vivaldi"];
 
     public AppCategory Category
@@ -37,6 +41,21 @@ public record AppContext(string BundleID, string AppName, string WindowTitle, st
             if (Writing.Contains(id)) return AppCategory.Writing;
             if (Browsers.Contains(id)) return AppCategory.Browser;
             return AppCategory.General;
+        }
+    }
+
+    // Which of the three styles applies. Coding has none: its text is left as the cleanup returned it.
+    public StyleContext? Place
+    {
+        get
+        {
+            var id = BundleID.ToLowerInvariant();
+            if (Category == AppCategory.Coding) return null;
+            if (Category == AppCategory.Messaging) return StyleContext.Messages;
+            if (Email.Contains(id)) return StyleContext.Email;
+            var title = WindowTitle.ToLowerInvariant();
+            if (Browsers.Contains(id) && (title.Contains("gmail") || title.Contains("outlook"))) return StyleContext.Email;
+            return StyleContext.Other;
         }
     }
 
@@ -117,7 +136,7 @@ static class ContextDetector
         var pid = ProcessId(window);
         var (name, description) = ProcessNames(pid);
         var field = Bounded(FocusedField, FieldBudgetMs);
-        return new AppContext(name, description, WindowTitle(window), field?.Text ?? "", field?.Label ?? "");
+        return new AppContext(name, description, WindowTitle(window), field?.Text ?? "", field?.Label ?? "", field?.BeforeCaret);
     }
 
     public static IntPtr ForegroundWindow() => GetForegroundWindow();
@@ -164,10 +183,11 @@ static class ContextDetector
 
     // The focused field's text and its own name. Selected text is folded in and leads, because a
     // selection is the user pointing at the words they mean.
-    static (string Text, string Label)? FocusedField()
+    static (string Text, string Label, string? BeforeCaret)? FocusedField()
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(120);
         if (Focused() is not { } element || ReadText(element) is not { } text) return null;
+        var beforeCaret = TextBeforeCaret(element);
         try
         {
             var selection = "";
@@ -180,9 +200,25 @@ static class ContextDetector
             if (DateTime.UtcNow < deadline)
                 foreach (var phrase in new[] { element.Current.Name, element.Current.HelpText })
                     if (phrase.Trim() is { Length: > 0 and <= 120 } trimmed) { label = trimmed; break; }
-            return (selection.Length == 0 ? text : selection + " " + text, label);
+            return (selection.Length == 0 ? text : selection + " " + text, label, beforeCaret);
         }
-        catch (Exception) { return (text, ""); }
+        catch (Exception) { return (text, "", beforeCaret); }
+    }
+
+    // The text left of the caret (or of the selection's start, which the dictation replaces). Only
+    // TextPattern knows where the caret is; a ValuePattern-only field gives null, which changes nothing.
+    static string? TextBeforeCaret(AutomationElement element, int limit = 200)
+    {
+        try
+        {
+            if (!element.TryGetCurrentPattern(TextPattern.Pattern, out var pattern)
+                || ((TextPattern)pattern).GetSelection() is not { Length: > 0 } ranges) return null;
+            var range = ranges[0].Clone();
+            range.MoveEndpointByRange(TextPatternRangeEndpoint.End, range, TextPatternRangeEndpoint.Start);
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, -limit);
+            return range.GetText(limit);
+        }
+        catch (Exception) { return null; }
     }
 
     // Runs a UI Automation read off this thread and gives up on it after `ms`. An element that goes

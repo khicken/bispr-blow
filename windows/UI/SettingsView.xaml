@@ -33,8 +33,8 @@
       </StackPanel>
 
       <!-- Not "Transcription": nothing here reaches the recognizer, so that heading would promise Accurate
-           mishears fewer words. Not "Cleanup" either, which is our word for our second stage. Both settings
-           decide how the app writes what it heard. -->
+           mishears fewer words. Not "Cleanup" either, which is our word for our second stage. It
+           decides how the app writes what it heard. -->
       <StackPanel>
         <TextBlock Text="Writing" Style="{StaticResource Bj.SectionLabel}" Margin="0,0,0,10"/>
         <Border Style="{StaticResource Bj.Card}" Padding="5">
@@ -49,14 +49,6 @@
               <Button Content="Stop" Style="{StaticResource Bj.LinkButton}" HorizontalAlignment="Right" Click="OnStopDownload"/>
             </Grid>
             <TextBlock x:Name="DownloadFailure" Style="{StaticResource Bj.Micro}" Margin="11,0,11,6" Visibility="Collapsed"/>
-            <!-- Two of the three rows are one choice; the rule says so, so the switch does not read as a third mode. -->
-            <Rectangle Style="{StaticResource Bj.Divider}" Margin="11,3"/>
-            <CheckBox Style="{StaticResource Bj.ToggleRow}" Content="Start sentences in lowercase"
-                      ToolTip="Names, acronyms, and your dictionary keep their capitals."
-                      IsChecked="{Binding LowercaseSentences, Source={x:Static local:AppSettings.Shared}, Mode=TwoWay}"/>
-            <CheckBox Style="{StaticResource Bj.ToggleRow}" Content="End with a period"
-                      ToolTip="When off, only the final period is dropped."
-                      IsChecked="{Binding EndWithPeriod, Source={x:Static local:AppSettings.Shared}, Mode=TwoWay}"/>
           </StackPanel>
         </Border>
       </StackPanel>

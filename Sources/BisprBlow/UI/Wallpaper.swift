@@ -188,51 +188,124 @@ struct MeshArt: View {
             }
         }
 
-        // Stickers slapped on at angles, outlined in the theme's ink so each one reads on any colour
-        // under it.
+        // Soft masses with no edges and no outlines, overlapping in odd blend modes so each one
+        // changes the colour of whatever it sits on. One melted form drips off the top, a void is
+        // cut out of a second, and stretched smears cross the lot. Nothing here is a recognisable
+        // shape on purpose: a sticker reads as a party, a mass with no name reads as strange.
         private func unhinged(_ c: inout GraphicsContext, _ size: CGSize, _ r: inout Seeded) {
             let w = size.width, h = size.height
-            let loud: [UInt32] = [0xFF00A8, 0xFDE047, 0x00E5FF, 0xC6FF3D, 0xFF6B00, 0x8B27C9, 0xFF0054]
-            let outline = Color(hex: 0x1B0033).opacity(panel ? 0.5 : 0.9)
-            let alpha = panel ? 0.45 : 1.0
-            // Checkerboard stripe, tilted, behind everything.
-            var checks = Path()
-            let cell = panel ? 22.0 : 26.0
-            for col in 0..<Int(w * 1.6 / cell) {
-                for row in 0..<3 where (col + row).isMultiple(of: 2) {
-                    checks.addRect(CGRect(x: Double(col) * cell - w * 0.3, y: Double(row) * cell, width: cell, height: cell))
+            let m = min(w, h)
+            func layer(_ blend: GraphicsContext.BlendMode, blur: Double, opacity: Double,
+                       _ draw: (inout GraphicsContext) -> Void) {
+                var g = c
+                g.blendMode = blend
+                g.opacity = opacity
+                if blur > 0 { g.addFilter(.blur(radius: blur)) }
+                g.drawLayer { l in draw(&l) }
+            }
+
+            // A huge, barely-there bruise that tints one side of the field.
+            let bruise = CGPoint(x: x(panel ? 0.75 : 0.18, size), y: h * 0.78)
+            layer(panel ? .screen : .multiply, blur: m * 0.12, opacity: panel ? 0.55 : 0.6) { l in
+                let shape = organic(at: bruise, radius: m * 0.5, lobes: 6, wobble: 0.35,
+                                    stretch: CGSize(width: 1.5, height: 0.8), rotation: -0.4, random: &r)
+                l.fill(shape, with: .color(Color(hex: panel ? 0x5B1BFF : 0xB28CFF)))
+            }
+
+            // An acid glow pressed against the edge, half off the picture.
+            let acid = CGPoint(x: x(panel ? 1.0 : 0.95, size), y: h * (panel ? 0.85 : 0.9))
+            layer(panel ? .screen : .hardLight, blur: m * 0.08, opacity: panel ? 0.6 : 0.75) { l in
+                let shape = organic(at: acid, radius: m * 0.32, lobes: 6, wobble: 0.3,
+                                    stretch: CGSize(width: 1.4, height: 0.9), rotation: 0.3, random: &r)
+                l.fill(shape, with: .color(Color(hex: 0xD4FF3A)))
+            }
+
+            // The melted mass: one lumpy body redrawn again and again as it slides down and narrows,
+            // so it reads as something smeared while wet rather than as a shape.
+            let melt = CGPoint(x: x(panel ? 0.66 : 0.66, size), y: h * 0.2)
+            layer(panel ? .screen : .multiply, blur: 2.5, opacity: panel ? 0.85 : 0.9) { l in
+                let body = organic(at: .zero, radius: m * 0.2, lobes: 11, wobble: 0.38,
+                                   stretch: CGSize(width: 1.3, height: 0.7), rotation: 0.2, random: &r)
+                let copies = 36
+                for k in (0..<copies).reversed() {
+                    let t = Double(k) / Double(copies - 1)
+                    let squeeze = 1 - t * 0.55
+                    let place = CGAffineTransform(scaleX: squeeze, y: 1 + t * 0.4)
+                        .concatenating(CGAffineTransform(translationX: melt.x + sin(t * 5.5) * m * 0.05 * t,
+                                                         y: melt.y + t * h * 0.62))
+                    let hex: UInt32 = t < 0.55 ? (panel ? 0x9D2BFF : 0x8A5CFF) : 0xFF6A3D
+                    l.fill(body.applying(place),
+                           with: .color(Color(hex: hex).opacity(k == 0 ? 1 : 0.11 * (1 - t))))
                 }
             }
-            c.fill(checks.applying(CGAffineTransform(translationX: 0, y: h * 0.55).rotated(by: -0.18)),
-                   with: .color(Color(hex: 0x1B0033).opacity(panel ? 0.18 : 0.22)))
-            for i in 0..<(panel ? 14 : 22) {
-                let center = CGPoint(x: x(r.next(), size), y: h * (0.08 + r.next() * 0.88))
-                let fill = Color(hex: loud[Int(r.next() * Double(loud.count)) % loud.count]).opacity(alpha)
-                let rotation = (r.next() - 0.5) * 1.4
-                let s = (panel ? 16 : 20) + r.next() * (panel ? 22 : 30)
-                switch i % 5 {
-                case 0:
-                    let shape = star(at: center, radius: s, points: 5, inner: 0.45, rotation: rotation)
-                    c.fill(shape, with: .color(fill))
-                    c.stroke(shape, with: .color(outline), lineWidth: 3)
-                case 1:
-                    let shape = zigzag(at: center, length: s * 3, height: s * 0.4, rotation: rotation)
-                    c.stroke(shape, with: .color(outline), style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
-                    c.stroke(shape, with: .color(fill), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-                case 2:
-                    let shape = blob(at: center, radius: s, random: &r)
-                    c.fill(shape, with: .color(fill))
-                    c.stroke(shape, with: .color(outline), lineWidth: 3)
-                case 3:
-                    let shape = squiggle(at: center, length: s * 3.2, amplitude: s * 0.3, rotation: rotation)
-                    c.stroke(shape, with: .color(outline), style: StrokeStyle(lineWidth: 11, lineCap: .round))
-                    c.stroke(shape, with: .color(fill), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                default:
-                    let shape = sparkle(at: center, radius: s * 0.9, rotation: rotation)
-                    c.fill(shape, with: .color(fill))
-                    c.stroke(shape, with: .color(outline), lineWidth: 2.5)
+
+            // A fleshy mass with a void eaten out of it, inverting what shows through the hole.
+            let flesh = CGPoint(x: x(panel ? 0.8 : 0.3, size), y: h * (panel ? 0.35 : 0.42))
+            layer(panel ? .screen : .multiply, blur: 5, opacity: panel ? 0.7 : 0.9) { l in
+                var shape = organic(at: flesh, radius: m * 0.3, lobes: 7, wobble: 0.25,
+                                    stretch: CGSize(width: 0.85, height: 1.25), rotation: 0.6, random: &r)
+                shape.addPath(organic(at: CGPoint(x: flesh.x + m * 0.08, y: flesh.y - m * 0.08),
+                                      radius: m * 0.13, lobes: 5, wobble: 0.4,
+                                      stretch: CGSize(width: 1.6, height: 0.7), rotation: -0.3, random: &r))
+                l.fill(shape, with: .radialGradient(
+                    Gradient(colors: [Color(hex: panel ? 0xD4128A : 0xFF7FA8), Color(hex: panel ? 0x8B0055 : 0xFFB3C7).opacity(0.5),
+                                      Color(hex: panel ? 0x8B0055 : 0xFFB3C7).opacity(0)]),
+                    center: flesh, startRadius: m * 0.05, endRadius: m * 0.45),
+                       style: FillStyle(eoFill: true))
+            }
+
+            // The clash: one small, hard-lit orange-red seed sitting where nothing else is.
+            let seed = CGPoint(x: x(panel ? 0.5 : 0.84, size), y: h * (panel ? 0.72 : 0.64))
+            layer(panel ? .screen : .hardLight, blur: m * 0.01, opacity: 0.9) { l in
+                let shape = organic(at: seed, radius: m * 0.08, lobes: 5, wobble: 0.2,
+                                    stretch: CGSize(width: 1.8, height: 0.6), rotation: -0.5, random: &r)
+                l.fill(shape, with: .radialGradient(
+                    Gradient(colors: [Color(hex: 0xFF4A1C), Color(hex: 0xFF4A1C).opacity(0)]),
+                    center: seed, startRadius: 0, endRadius: m * 0.12))
+            }
+
+            // Stretched smears, as if the picture was dragged sideways while it was still wet.
+            layer(panel ? .plusLighter : .difference, blur: 1.5, opacity: panel ? 0.22 : 0.35) { l in
+                for _ in 0..<(panel ? 5 : 7) {
+                    let y = h * (0.15 + r.next() * 0.75)
+                    let x0 = x(r.next() * 0.4, size)
+                    let length = w * (0.3 + r.next() * 0.6)
+                    let thick = 2 + r.next() * (panel ? 6 : 10)
+                    let rect = CGRect(x: x0, y: y, width: length, height: thick)
+                    l.fill(Path(ellipseIn: rect), with: .linearGradient(
+                        Gradient(colors: [.clear, Color(hex: 0xD4FF3A), .clear]),
+                        startPoint: CGPoint(x: rect.minX, y: y), endPoint: CGPoint(x: rect.maxX, y: y)))
                 }
             }
+
+            // Coarse print grain over the masses only, heavier than the shared grain.
+            layer(.overlay, blur: 0, opacity: panel ? 0.3 : 0.4) { l in
+                for i in 0..<Int(w * h / 6) {
+                    let rect = CGRect(x: r.next() * w, y: r.next() * h, width: 1, height: 1)
+                    l.fill(Path(rect), with: .color(i.isMultiple(of: 2) ? .white.opacity(0.35) : .black.opacity(0.35)))
+                }
+            }
+        }
+
+        // A closed lumpy outline: points on a circle at random distances, smoothed through their
+        // midpoints, then stretched and turned.
+        private func organic(at center: CGPoint, radius: Double, lobes: Int, wobble: Double,
+                             stretch: CGSize, rotation: Double, random r: inout Seeded) -> Path {
+            let corners = (0..<lobes).map { k -> CGPoint in
+                let angle = Double(k) / Double(lobes) * .pi * 2
+                let length = radius * (1 - wobble + r.next() * wobble * 2)
+                return CGPoint(x: cos(angle) * length, y: sin(angle) * length)
+            }
+            func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+            var path = Path()
+            path.move(to: mid(corners[lobes - 1], corners[0]))
+            for k in 0..<lobes {
+                path.addQuadCurve(to: mid(corners[k], corners[(k + 1) % lobes]), control: corners[k])
+            }
+            path.closeSubpath()
+            return path.applying(CGAffineTransform(scaleX: stretch.width, y: stretch.height)
+                .concatenating(CGAffineTransform(rotationAngle: rotation))
+                .concatenating(CGAffineTransform(translationX: center.x, y: center.y)))
         }
 
         private func star(at center: CGPoint, radius: Double, points: Int, inner: Double,
@@ -250,41 +323,6 @@ struct MeshArt: View {
 
         private func sparkle(at center: CGPoint, radius: Double, rotation: Double) -> Path {
             star(at: center, radius: radius, points: 4, inner: 0.28, rotation: rotation)
-        }
-
-        private func zigzag(at center: CGPoint, length: Double, height: Double, rotation: Double) -> Path {
-            var path = Path()
-            for k in 0...6 {
-                let p = CGPoint(x: -length / 2 + length * Double(k) / 6, y: k.isMultiple(of: 2) ? -height : height)
-                k == 0 ? path.move(to: p) : path.addLine(to: p)
-            }
-            return path.applying(CGAffineTransform(translationX: center.x, y: center.y).rotated(by: rotation))
-        }
-
-        private func squiggle(at center: CGPoint, length: Double, amplitude: Double, rotation: Double) -> Path {
-            var path = Path()
-            for k in 0...40 {
-                let t = Double(k) / 40
-                let p = CGPoint(x: -length / 2 + length * t, y: sin(t * .pi * 4) * amplitude)
-                k == 0 ? path.move(to: p) : path.addLine(to: p)
-            }
-            return path.applying(CGAffineTransform(translationX: center.x, y: center.y).rotated(by: rotation))
-        }
-
-        private func blob(at center: CGPoint, radius: Double, random r: inout Seeded) -> Path {
-            let corners = (0..<7).map { k -> CGPoint in
-                let angle = Double(k) / 7 * .pi * 2
-                let length = radius * (0.7 + r.next() * 0.5)
-                return CGPoint(x: center.x + cos(angle) * length, y: center.y + sin(angle) * length)
-            }
-            func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
-            var path = Path()
-            path.move(to: mid(corners[6], corners[0]))
-            for k in 0..<7 {
-                path.addQuadCurve(to: mid(corners[k], corners[(k + 1) % 7]), control: corners[k])
-            }
-            path.closeSubpath()
-            return path
         }
     }
 

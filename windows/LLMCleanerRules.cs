@@ -25,8 +25,15 @@ public partial class LLMCleaner
                                                "my", "their", "his", "her", "its", "is", "are", "was", "be",
                                                "very"];
 
-    public static string StripFillers(string text)
+    // How much of a stutter StripFillers takes out. The rule path trusts that nobody repeats a word
+    // on purpose; a model's output was already cleaned, so a repeat left in it is more likely real
+    // ("I had had enough"), and on the coding path repeats can be identifiers or commands.
+    public enum RepeatMode { All, Cautious, Off }
+
+    public static string StripFillers(string text, RepeatMode repeats = RepeatMode.All)
     {
+        // Stutters first too, so a model's "like like," collapses before the comma-bracketed pass.
+        text = CollapseRepeats(text, repeats);
         var hard = string.Join("|", HardFillers);
         var mid = string.Join("|", MidClauseWords);
         // A filler standing as its own sentence takes its full stop with it, or "Oh. Uh. the login
@@ -64,15 +71,113 @@ public partial class LLMCleaner
         // Opening a sentence: "Too high. Like, way too high." \u0001 marks where the capital goes;
         // a transcript never contains one.
         text = Regex.Replace(text, @"(?i)(^|[.!?]\s+)(?:like|you know),\s*", "$1\u0001");
+        text = StripBareLike(text);
         for (var mark = text.IndexOf('\u0001'); mark >= 0; mark = text.IndexOf('\u0001'))
         {
             var rest = text[(mark + 1)..];
             var head = rest.Length > 0 ? Elements(rest)[0] : "";
             text = text[..mark] + head.ToUpperInvariant() + rest[head.Length..];
         }
-        // Bare "like" mid-sentence ("it could be like closer to") is left to the prompt: telling
-        // filler from comparison needs both sides, and a wrong guess eats "sounds like really bad news".
-        return Tidy(text);
+        // Removing a filler can leave a stutter behind ("like um like" → "like like").
+        return Tidy(CollapseRepeats(text, repeats));
+    }
+
+    // Bare "like" with no comma, only in shapes where it cannot be the verb or a comparison. The rest
+    // ("it could be like closer to") stays with the prompt: a wrong guess eats "sounds like really
+    // bad news", "I like it", "do it like this". In history.json (500 dictations, 2026-12-10) the
+    // 0.6b left a filler "like" in 30+ model cleanups; these shapes are the ones with no real reading.
+    // Mirrors LLMCleanerRules.swift.
+    //
+    // What follows has to be a speaker restarting ("Like I understand", "Like why", "and like
+    // we're"), never a verb that turns "like" into "as" ("Like I said", "like we did last time").
+    const string LikeRestart = "(?:i|i'm|you|you're|we|we're|they|they're|he|she|it's|there's|that's"
+        + "|why|please|maybe|make|just|literally|actually|honestly|basically|currently)";
+    const string LikeAsVerbs = "(?:said|say|says|mentioned|discussed|talked|agreed|did|do|does|"
+        + "had|have|planned|wanted|expected|thought|told|showed|asked|suggested|know)";
+    // An approximating adverb after "like" ("can like easily use", "is like really slow") is filler
+    // when the word before cannot make "like" the verb. After "to" or a modal it still can — "used
+    // to like really spicy food", "you can like really obscure bands" — so those hosts take only
+    // the adverbs that never modify an object.
+    const string LikeCopulas = "(?:is|are|was|were|be|it's|that's|and|but|or|so|then|because)";
+    const string LikeModals = "(?:to|can|could|should|will|gonna|wanna|gotta)";
+    const string LikeSentenceAdverbs = "(?:actually|literally|basically|definitely|probably|"
+        + "honestly|easily|currently)";
+
+    public static string StripBareLike(string text)
+    {
+        // Sentence-initial, and after a conjunction that opens a restart: "Like why can't we",
+        // "and like we're not". `\u0001` is the capital marker `StripFillers` may have left.
+        text = Regex.Replace(text,
+            $@"(?i)(^|[.!?]\s+|\u0001)like\s+(?={LikeRestart}\s+(?!{LikeAsVerbs}\b)\w)", "$1\u0001");
+        text = Regex.Replace(text,
+            $@"(?i)\b(and|but|or|so)\s+like\s+(?={LikeRestart}\s+(?!{LikeAsVerbs}\b)\w)", "$1 ");
+        text = Regex.Replace(text,
+            $@"(?i)\b({LikeCopulas})\s+like\s+(?=(?:{LikeSentenceAdverbs}|really|totally|super)\b)", "$1 ");
+        text = Regex.Replace(text,
+            $@"(?i)\b({LikeModals})\s+like\s+(?={LikeSentenceAdverbs}\b)", "$1 ");
+        return text;
+    }
+
+    // A stutter: "the the", "I I", "simulation simulation". With commas between, only for words a
+    // speaker trips on rather than repeats for emphasis ("I, I think", "like, like, like"), and only
+    // mid-sentence, so "Yep, yep." and "really, really slow" are left alone.
+    //
+    // Cautious collapses only same-case repeats of words that are never doubled on purpose: "Will
+    // will" stays, and so do "had had", "that that", "really really", "no no" and the rest of
+    // Repeatable.
+    const string Repeatable = "had|that|is|really|very|so|no|yes|yeah|yep|bye|ha|haha|now|well|too"
+        + "|more|much|many|far|long|go";
+
+    public static string CollapseRepeats(string text, RepeatMode mode = RepeatMode.All)
+    {
+        if (mode == RepeatMode.Off) return text;
+        if (mode == RepeatMode.Cautious)
+        {
+            text = Regex.Replace(text, $@"\b(?!(?i:{Repeatable})\b)([A-Za-z][\w']*)(\s+\1)+\b", "$1");
+            text = Regex.Replace(text,
+                @"\b(like|i|i'm|we|you|they|it|it's|the|a|to|and|but|my)(,\s+\1)+\b(?=,?\s+\w)", "$1");
+            return text;
+        }
+        text = Regex.Replace(text, @"(?i)\b([a-z][\w']*)(\s+\1)+\b", "$1");
+        text = Regex.Replace(text,
+            @"(?i)\b(like|i|i'm|we|you|they|it|it's|the|a|to|and|but|so|is|my)(,\s+\1)+\b(?=,?\s+\w)", "$1");
+        return text;
+    }
+
+    // ---- Self-corrections
+
+    // "send it Tuesday, no, Wednesday" → "send it Wednesday". Only inside a closed class — weekdays,
+    // months, numbers, times — where both sides are plainly alternatives for one slot, so the swap
+    // cannot be a list ("X, or actually Y, or maybe Z" has no closed class). Never on the coding path:
+    // see CLAUDE.md, resolving a self-correction there is unrecoverable when it was really a list.
+    static readonly string[] CorrectionClasses =
+    [
+        "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)",
+        // Not "may": it is a modal far more often than a month.
+        "(?:january|february|march|april|june|july|august|september|october|november|december)",
+        // Not right after a number word: in "thirty five, no, forty" the "five" is half of a number.
+        @"(?<!\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|"
+            + @"sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|"
+            + @"hundred|thousand)[\s-])"
+            + @"(?:\d+(?::\d\d)?(?:\s?[ap]\.?m\.?)?|one|two|three|four|five|six|seven|eight|nine|ten|"
+            + "eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred|thousand)",
+    ];
+    // "no" needs its own punctuation, or "one, no one else" would read as a correction.
+    const string CorrectionMarker = @"(?:(?:no[,.]|(?:sorry|wait|actually|i mean|or rather)[,.]?)\s+){1,3}";
+
+    public static string ApplySelfCorrections(string text)
+    {
+        foreach (var slot in CorrectionClasses)
+        {
+            var pattern = $@"(?i)\b{slot}[,.]?\s+{CorrectionMarker}({slot})(?!\w)";
+            while (true)
+            {
+                var next = Regex.Replace(text, pattern, "$1");
+                if (next == text) break;
+                text = next;
+            }
+        }
+        return text;
     }
 
     // Collapse leftover whitespace and dangling commas. The lookahead is load-bearing: punctuation is
@@ -173,12 +278,12 @@ public partial class LLMCleaner
 
     // ---- Rule-based fallback
 
-    public static string RuleClean(string raw)
+    // `corrections` is false on the coding path, where a resolved self-correction may really have
+    // been a list of options; see `ApplySelfCorrections`.
+    public static string RuleClean(string raw, bool corrections = false)
     {
-        // Immediately repeated words ("the the" → "the"). Before the fillers: the filler pass consumes
-        // the space it matched on, so "uh uh" keeps its second "uh" unless the pair collapsed first.
-        var text = Regex.Replace(raw, @"(?i)\b(\w+)(\s+\1)+\b", "$1");
-        text = StripFillers(text);
+        var text = StripFillers(raw);
+        if (corrections) text = ApplySelfCorrections(text);
         if (text.Length > 0 && Elements(text)[0] is var first && IsLower(first))
             text = first.ToUpperInvariant() + text[first.Length..];
         return text;

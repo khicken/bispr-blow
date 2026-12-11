@@ -155,7 +155,7 @@ static class Program
                     lossy = why != null,
                     reworded = why == LLMCleaner.Reworded,
                     reason = why,
-                    text = why != null ? LLMCleaner.RuleClean(raw) : LLMCleaner.StripFillers(result),
+                    text = why != null ? LLMCleaner.RuleClean(raw) : LLMCleaner.StripFillers(result, LLMCleaner.RepeatMode.Cautious),
                 });
                 return 0;
             }

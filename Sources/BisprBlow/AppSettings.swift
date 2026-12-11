@@ -87,7 +87,22 @@ final class AppSettings: ObservableObject {
     @Published var showInDock: Bool {
         didSet {
             defaults.set(showInDock, forKey: "showInDock")
-            NSApp?.setActivationPolicy(showInDock ? .regular : .accessory)
+            Self.applyDockPolicy(showInDock)
+        }
+    }
+    // Changing the activation policy deactivates the app and takes its windows off screen, which
+    // threw the user out of the Settings page they were toggling from. The window is only hidden,
+    // not closed, so bringing it back keeps the tab and scroll position.
+    private static func applyDockPolicy(_ show: Bool) {
+        guard let app = NSApp else { return }
+        let windows = app.windows.filter { $0.isVisible && $0.canBecomeMain }
+        let key = app.keyWindow
+        app.setActivationPolicy(show ? .regular : .accessory)
+        guard !windows.isEmpty else { return }
+        DispatchQueue.main.async {
+            app.activate()
+            windows.forEach { $0.orderFrontRegardless() }
+            (key ?? windows.first)?.makeKeyAndOrderFront(nil)
         }
     }
     // Start with the machine. The real state lives in the login-item registration, so this reads
@@ -106,15 +121,9 @@ final class AppSettings: ObservableObject {
             }
         }
     }
-    // Lowercase the first word of every sentence that lands at the cursor. A post-pass rather than a
-    // prompt rule, so it holds on the rule-based path and costs nothing on the cached prefix.
-    @Published var lowercaseSentences: Bool {
-        didSet { defaults.set(lowercaseSentences, forKey: "lowercaseSentences") }
-    }
-    // Keep the period cleanup puts on the end of a dictation. Off by default: a word or two kept
-    // landing as "word.", and the period is the model's habit. A post-pass, like the lowercasing.
-    @Published var endWithPeriod: Bool {
-        didSet { defaults.set(endWithPeriod, forKey: "endWithPeriod") }
+    // How a dictation is written in each kind of app. Persisted per context; see `WritingStyle`.
+    @Published var styles: [StyleContext: WritingStyle] {
+        didSet { WritingStyle.save(styles, to: defaults) }
     }
     // Raise the system input volume back to a healthy level before each dictation. Off by
     // default: it writes a system setting, so the user opts in rather than discovers it.
@@ -304,8 +313,7 @@ final class AppSettings: ObservableObject {
         syncTexts = defaults.bool(forKey: "syncTexts")
         cloudURL = defaults.string(forKey: "cloudURL") ?? ""
         cloudAnonKey = defaults.string(forKey: "cloudAnonKey") ?? ""
-        lowercaseSentences = defaults.bool(forKey: "lowercaseSentences")
-        endWithPeriod = defaults.bool(forKey: "endWithPeriod")
+        styles = WritingStyle.load(from: defaults)
         restoreMicVolume = defaults.bool(forKey: "restoreMicVolume")
         voiceCommands = defaults.bool(forKey: "voiceCommands")
         checkForUpdates = defaults.object(forKey: "checkForUpdates") as? Bool ?? true

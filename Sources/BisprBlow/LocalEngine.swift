@@ -6,7 +6,7 @@ import LocalLLMClientMLX
 // it through `LLMCleaner.Endpoint`, so changing runtime touches this file and the endpoint list. It
 // exists because LM Studio was a dependency the app cannot satisfy on the user's behalf: without it
 // every dictation degrades to unpunctuated `ruleClean`. `client` keeps the model resident between
-// dictations and frees it after `idleUnload`.
+// dictations; a large one is freed after `idleUnload`.
 actor LocalEngine {
     static let shared = LocalEngine()
 
@@ -17,10 +17,15 @@ actor LocalEngine {
     // The generation in flight. A deadline miss leaves it running, so the next completion waits for
     // it rather than starting a second stream on the same client and KV cache.
     private var generation: Task<String, Error>?
-    // The model is freed after this long without a completion: the 1.7B one is 1.8 GB held for a
+    // A large model is freed after this long without a completion: the 1.7B one is 1.8 GB held for a
     // whole session otherwise. `LLMCleaner.prepare` loads it again when the shortcut is pressed.
     private static let idleUnload: Duration = .seconds(600)
     private var unload: Task<Void, Never>?
+    // A model under this size is never freed for idleness. Freeing the fast 0.6B (~350 MB) was the
+    // idle cold start: the next dictation paid a reload (530-1234ms logged) plus two warm completions
+    // at key-down, and a dictation released inside that window waited for all of it.
+    private static let keepResidentBytes = 1 << 30
+    private var loadedBytes = 0
 
     var loadedModel: String? { client == nil ? nil : loadedID }
 
@@ -105,6 +110,7 @@ actor LocalEngine {
         defer { if loading?.id == id { loading = nil } }
         client = try await task.value
         loadedID = id
+        loadedBytes = Self.weightBytes(model.url)
         logLine("local model loaded \(id) in \(Int(Date().timeIntervalSince(started) * 1000))ms")
     }
 
@@ -152,6 +158,7 @@ actor LocalEngine {
 
     private func scheduleUnload() {
         unload?.cancel()
+        if client != nil, loadedBytes < Self.keepResidentBytes { return }
         unload = Task {
             try? await Task.sleep(for: Self.idleUnload)
             guard !Task.isCancelled, generation == nil, loading == nil, let id = loadedID else { return }
@@ -159,6 +166,13 @@ actor LocalEngine {
             loadedID = nil
             logLine("local model unloaded \(id) after idle")
         }
+    }
+
+    private static func weightBytes(_ directory: URL) -> Int {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.filter { $0.pathExtension == "safetensors" }
+            .reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
     }
 
     private func finishGeneration() async {

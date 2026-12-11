@@ -627,12 +627,10 @@
               <TextBlock x:Name="Cleaned" Text="{TemplateBinding Cleaned}" Style="{StaticResource Bj.Body}" Foreground="{DynamicResource Bj.InkSecondary}"
                          TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight" LineHeight="18"
                          Margin="0,5,0,0" MaxHeight="54"/>
-              <TextBlock Text="{TemplateBinding Raw}" Visibility="{TemplateBinding RawVisibility}" Style="{StaticResource Bj.Caption}"
-                         TextWrapping="Wrap" Margin="0,5,0,0"/>
             </StackPanel>
           </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="ShowRaw" Value="True">
+            <Trigger Property="FullText" Value="True">
               <Setter TargetName="Cleaned" Property="MaxHeight" Value="100000"/>
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">

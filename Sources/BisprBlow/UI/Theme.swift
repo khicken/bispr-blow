@@ -280,15 +280,16 @@ enum Appearance: Hashable, Identifiable, RawRepresentable {
         accentText: Color(hex: 0xB80078),     // 4.81:1 on surfaceActive
         heroFrom: Color(hex: 0x3D0066),
         heroTo: Color(hex: 0x7C1FBF),
-        // Clashing on purpose. The panel is dark so the white text over it still reads.
+        // An acid field, warped off-centre: chartreuse into a sickly flesh pink and a cold violet.
+        // The panel is the same field at night, dark so the white text over it still reads.
         wallpaper: .mesh(Mesh(
-            name: "unhinged", center: UnitPoint(x: 0.55, y: 0.45),
-            sidebar: [0xDDFB9E, 0xFF7AD9, 0x7CF5FF,
-                      0xFDE047, 0xFF00A8, 0xC6FF3D,
-                      0x8B27C9, 0x00E5FF, 0xFF6B00],
-            panel: [0x3D0066, 0x7C1FBF, 0x1B0033,
-                    0xB80078, 0x5A00A0, 0x3D0066,
-                    0x1B0033, 0x8B0055, 0x2A0050])),
+            name: "unhinged", center: UnitPoint(x: 0.78, y: 0.22),
+            sidebar: [0xDDFB9E, 0xE9FF5C, 0xF4D7E0,
+                      0xC8F07A, 0xF2B5C9, 0xD8C9FF,
+                      0xB9E86A, 0xEFE3F2, 0xCDB8FF],
+            panel: [0x1B0033, 0x2A0050, 0x3D0066,
+                    0x14002A, 0x3A0A4F, 0x5A00A0,
+                    0x0E001F, 0x2D1A00, 0x1B0033])),
         fontNames: ["Comic Sans MS", "Chalkboard SE", "Marker Felt"]
     )
 }

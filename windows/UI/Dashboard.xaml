@@ -95,6 +95,7 @@
           <RadioButton x:Name="NavDictionary" Style="{StaticResource NavItem}" GroupName="nav" Tag="&#xE82D;" Content="Dictionary" Checked="NavChecked"/>
           <RadioButton x:Name="NavTeam" Style="{StaticResource NavItem}" GroupName="nav" Tag="&#xE716;" Content="Team" Checked="NavChecked"/>
           <TextBlock Text="App" Style="{StaticResource Bj.SectionLabel}" Margin="18,22,0,7"/>
+          <RadioButton x:Name="NavStyles" Style="{StaticResource NavItem}" GroupName="nav" Tag="&#xE8D2;" Content="Styles" Checked="NavChecked"/>
           <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" GroupName="nav" Tag="&#xE713;" Content="Settings" Checked="NavChecked"/>
         </StackPanel>
       </DockPanel>

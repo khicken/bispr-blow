@@ -34,17 +34,25 @@ public partial class LLMCleaner
         var result = await CleanedAsync(raw, context);
         var vocabulary = settings.Vocabulary;
         var text = NumberedList(ApplyVocabulary(result.Text, vocabulary, settings.HeardAs));
-        if (settings.LowercaseSentences)
-            text = LowercaseSentenceStarts(text, vocabulary);
-        if (!settings.EndWithPeriod)
-            text = DroppingTrailingPeriod(text);
+        if (context.Place is { } place)
+            text = ApplyStyle(text, settings.StyleFor(place), vocabulary);
         return (text, result.Provider);
     }
+
+    // Formal. ends a single line that ends in a letter or digit with a period. Casual drops the final
+    // period. very casual also starts sentences in lowercase.
+    public static string ApplyStyle(string text, WritingStyle style, IReadOnlyList<string> vocabulary) => style switch
+    {
+        WritingStyle.Formal => text.Length > 0 && char.IsLetterOrDigit(text[^1]) && !text.Contains('\n') ? text + "." : text,
+        WritingStyle.Casual => DroppingTrailingPeriod(text),
+        _ => DroppingTrailingPeriod(LowercaseSentenceStarts(text, vocabulary)),
+    };
 
     async Task<(string Text, string Provider)> CleanedAsync(string raw, AppContext context)
     {
         var trimmed = raw.Trim();
         if (trimmed.Length == 0) return ("", "none");
+        var corrections = context.Category != AppCategory.Coding;
 
         // At or below 8 words the model never runs: it is measurably worse than the rules there, and
         // the way it is worse is what users report as "it cuts off my words". Measured over 100 real
@@ -54,9 +62,9 @@ public partial class LLMCleaner
         // words, and LosesContent/DropsTail are floored at 12 content words. Re-derive from
         // history.json, not by feel. `ApplyVocabulary` runs in `CleanAsync`, so respelling still happens.
         var words = WordCount(trimmed);
-        if (words <= VerbatimWords) return (RuleClean(trimmed), "rules");
+        if (words <= VerbatimWords) return (RuleClean(trimmed, corrections), "rules");
 
-        if (CurrentResolution() is not { } r) return (RuleClean(trimmed), "rules");
+        if (CurrentResolution() is not { } r) return (RuleClean(trimmed, corrections), "rules");
 
         // Coding gets the low-touch prompt: prose polish buys nothing and a reworded identifier costs
         // everything.
@@ -72,17 +80,17 @@ public partial class LLMCleaner
                 // Not a model failure, so `resolved` stands — the model is there, it was just slow. No
                 // escalation either: a bigger model is slower, and slow was the problem.
                 Log.Line($"cleanup exceeded {deadline}ms; using rules");
-                return (RuleClean(trimmed), "rules");
+                return (RuleClean(trimmed, corrections), "rules");
             case AttemptKind.Failed:
                 Log.Line($"LLM cleanup failed ({outcome.Text}); using rule-based fallback");
                 resolved = null;
-                return (RuleClean(trimmed), "rules");
+                return (RuleClean(trimmed, corrections), "rules");
         }
 
         // A guard refused: the dictation was too disfluent for the fast model, and rules would ship
         // barely-cleaned text. One retry on the careful model — the bench says it pays.
         if (settings.Cleanup != Cleanup.Fast || FirstModel(Cleanup.Accurate) is not { } careful || careful == r.Model)
-            return (RuleClean(trimmed), "rules");
+            return (RuleClean(trimmed, corrections), "rules");
         Log.Line($"cleanup escalating to {careful}");
         // Careful budget plus a cold-load allowance: LocalEngine holds one resident model, so
         // escalating swaps it out and pays that model's load plus a full prefill.
@@ -105,7 +113,7 @@ public partial class LLMCleaner
                 Log.Line($"escalation failed ({escalated.Text}); using rules");
                 break;
         }
-        return (RuleClean(trimmed), "rules");
+        return (RuleClean(trimmed, corrections), "rules");
     }
 
     // Rejected means a guard refused the output; unlike Deadline and Failed, a stronger model may
@@ -127,14 +135,17 @@ public partial class LLMCleaner
             messages.Add(new("user", UserMessage(context, trimmed)));
             var cleaned = await BeforeDeadline(deadline, ct => CompleteAsync(model, messages, ct));
             // Empty output falls back to rule-cleaned text, not the bare transcript.
-            var result = Sanitize(cleaned, fallback: RuleClean(trimmed));
+            var corrections = context.Category != AppCategory.Coding;
+            var result = Sanitize(cleaned, fallback: RuleClean(trimmed, corrections));
             if (Rejection(result, trimmed, lowTouch, AllowedTerms(vocabulary, context.DraftTerms)) is { } why)
             {
                 Log.Line($"cleanup {why} ({Len(result)} of {Len(trimmed)} chars)");
                 return new(AttemptKind.Rejected);
             }
-            // Whatever fillers the model left in, take out deterministically.
-            return new(AttemptKind.Ok, StripFillers(result));
+            // Whatever fillers the model left in, take out deterministically. The 0.6b also leaves
+            // closed-class self-corrections in ("Tuesday, no, Wednesday"); never on the coding path.
+            var stripped = StripFillers(result, corrections ? RepeatMode.Cautious : RepeatMode.Off);
+            return new(AttemptKind.Ok, lowTouch ? stripped : ApplySelfCorrections(stripped));
         }
         catch (DeadlineExceeded)
         {
@@ -215,14 +226,15 @@ public partial class LLMCleaner
         // No deadline here: this call is the one that loads the model. Only the resolved model —
         // LocalEngine holds ONE resident model, so warming the careful one would swap it back out and
         // hand the first real dictation a cold load. It also keeps ONE cached prompt sequence, so of
-        // these two warms only the last survives: lowTouch goes last because coding is the dominant
-        // context and a category switch costs only a prefix re-prefill (~0.3-0.9s), not a model load.
-        foreach (var lowTouch in new[] { false, true })
+        // these two warms only the last survives: the prefix the last dictation used goes last (lowTouch
+        // before any dictation). A fixed lowTouch-last order cost every general dictation after a
+        // warm-up a ~0.45s re-prefill on the Mac, and nearly all real dictations there are general.
+        var last = lastLowTouch;
+        foreach (var lowTouch in new[] { !last, last })
         {
             try { await LocalEngine.Shared.WarmAsync(r.Model, StaticPrefix(settings.Vocabulary, lowTouch)); }
             catch (Exception e) { Log.Line($"warm-up failed ({e.Message})"); return; }
         }
-        lastLowTouch = true;
         Log.Line($"warmed up {OnDevice} / {r.Model}");
     }
 

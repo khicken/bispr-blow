@@ -4,7 +4,7 @@
              xmlns:local="clr-namespace:BisprBlow">
   <UserControl.Resources>
     <DataTemplate DataType="{x:Type local:DictationEntry}">
-      <local:HistoryRow ShowRaw="True" Margin="0,0,0,6"/>
+      <local:HistoryRow FullText="True" Margin="0,0,0,6"/>
     </DataTemplate>
     <!-- The last item of the list: the next hundred, as a whole-row button. -->
     <DataTemplate DataType="{x:Type local:ShowMoreItem}">

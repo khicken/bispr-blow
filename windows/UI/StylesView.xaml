@@ -1,0 +1,12 @@
+<UserControl x:Class="BisprBlow.StylesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:BisprBlow">
+  <local:DashboardPage Title="Styles" Subtitle="How your words are written in each kind of app.">
+    <local:VStack Spacing="16">
+      <local:SegmentedControl x:Name="Contexts" HorizontalAlignment="Left" SelectionChanged="OnContext"/>
+      <StackPanel x:Name="Cards"/>
+      <TextBlock Text="Code editors and terminals are left as written." Style="{DynamicResource Bj.Caption}"/>
+    </local:VStack>
+  </local:DashboardPage>
+</UserControl>

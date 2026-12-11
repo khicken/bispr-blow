@@ -66,6 +66,7 @@ enum Snapshot {
             render(DashboardView(controller: controller, nav: nav(.history)), to: out, "\(name)-history")
             render(DashboardView(controller: controller, nav: nav(.dictionary)), to: out, "\(name)-dictionary")
             render(DashboardView(controller: controller, nav: nav(.team)), to: out, "\(name)-team")
+            render(DashboardView(controller: controller, nav: nav(.styles)), to: out, "\(name)-styles")
             render(DashboardView(controller: controller, nav: nav(.settings)), to: out, "\(name)-settings",
                    size: CGSize(width: window.width, height: 2600))
             render(ClearHistorySheet(history: history) {}, to: out, "\(name)-clear", size: nil)

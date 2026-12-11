@@ -153,6 +153,7 @@ final class DictationController: ObservableObject {
         // Speaking again means the last dictation's edits are done, before this one's text can land beside them.
         CorrectionWatcher.cancel()
         Task.detached(priority: .utility) { [cleaner] in await cleaner.prepare() }
+        Task.detached(priority: .utility) { _ = CaretJoin.lowercaseWords }
         ActivationTrace.mark("onStart")
         sessionGeneration += 1
         sendEnter = action == .pressEnter
@@ -186,7 +187,8 @@ final class DictationController: ObservableObject {
             logLine("""
                 context app=\(context.appName.isEmpty ? "unknown" : context.appName) \
                 category=\(context.category.rawValue) title=\(context.windowTitle.count)chars \
-                draft=\(context.draft.count)chars terms=\(context.draftTerms.count)
+                draft=\(context.draft.count)chars caret=\(context.beforeCaret.map { "\($0.count)chars" } ?? "unread") \
+                terms=\(context.draftTerms.count)
                 """)
         }
 
@@ -273,8 +275,12 @@ final class DictationController: ObservableObject {
             guard self.sessionGeneration == generation else { return }
             if !cleaned.isEmpty {
                 Self.playSound(Self.endSound)
-                if TextInserter.insert(cleaned, thenReturn: self.sendEnter) {
-                    self.watchForCorrection(to: cleaned, raw: raw, heard: heard)
+                // Last step before the cursor, after every cleanup and style pass.
+                let inserted = CaretJoin.fit(cleaned, before: context.beforeCaret,
+                                             vocabulary: AppSettings.shared.vocabulary,
+                                             isEnglish: CaretJoin.isEnglish)
+                if TextInserter.insert(inserted, thenReturn: self.sendEnter) {
+                    self.watchForCorrection(to: inserted, raw: raw, heard: heard)
                 } else {
                     let needsAccess = !AXIsProcessTrusted()
                     self.showNotice(needsAccess ? "Copied. Press ⌘V to paste. Allow Accessibility to insert text."
@@ -286,7 +292,8 @@ final class DictationController: ObservableObject {
                     id: UUID(),
                     date: Date(),
                     raw: raw,
-                    cleaned: cleaned,
+                    // What landed, minus the joining space: the row and its copy start at the words.
+                    cleaned: inserted.hasPrefix(" ") ? String(inserted.dropFirst()) : inserted,
                     appName: context.appName,
                     bundleID: context.bundleID,
                     provider: provider,

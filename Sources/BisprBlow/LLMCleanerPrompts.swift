@@ -210,7 +210,7 @@ extension LLMCleaner {
     }
 
     // The trailing period is the model's habit, not something the speaker said, and reads as noise on
-    // a short dictation. Off by default via `AppSettings.endWithPeriod`. Only a lone final "." comes
+    // a short dictation. Applied by the Casual and very casual styles (`WritingStyle.apply`). Only a lone final "." comes
     // off: question marks and exclamations carry meaning.
     static func droppingTrailingPeriod(_ text: String) -> String {
         text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) : text

@@ -70,21 +70,6 @@ struct SettingsView: View {
                         .padding(.horizontal, 11)
                         .padding(.bottom, 6)
                 }
-                // Two of the three rows are one choice; the rule says so, so the switch does not
-                // read as a third mode.
-                Rectangle()
-                    .fill(Theme.border.opacity(0.5))
-                    .frame(height: 1)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 3)
-                // What survives the lowercasing is reassurance rather than something to act on, so
-                // it goes in a tooltip instead of grey text under a one-line setting.
-                ToggleRow("Start sentences in lowercase",
-                          help: "Names, acronyms, and your dictionary keep their capitals.",
-                          isOn: $settings.lowercaseSentences)
-                ToggleRow("End with a period",
-                          help: "When off, only the final period is dropped.",
-                          isOn: $settings.endWithPeriod)
             }
 
             // The things the app does when you are not dictating. Wispr Flow splits these across

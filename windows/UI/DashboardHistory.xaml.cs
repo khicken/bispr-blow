@@ -70,13 +70,12 @@ public class HistoryRow : Control
     public static readonly DependencyProperty AppLabelProperty = Prop<string>(nameof(AppLabel), "");
     public static readonly DependencyProperty StampProperty = Prop<string>(nameof(Stamp), "");
     public static readonly DependencyProperty CleanedProperty = Prop<string>(nameof(Cleaned), "");
-    public static readonly DependencyProperty RawProperty = Prop<string>(nameof(Raw), "");
-    public static readonly DependencyProperty RawVisibilityProperty = Prop(nameof(RawVisibility), Visibility.Collapsed);
-    public static readonly DependencyProperty ShowRawProperty = Prop(nameof(ShowRaw), false);
+    // The History page shows every line; Home clips.
+    public static readonly DependencyProperty FullTextProperty = Prop(nameof(FullText), false);
     public static readonly DependencyProperty IsCopiedProperty = Prop(nameof(IsCopied), false);
 
     static DependencyProperty Prop<T>(string name, T value) =>
-        DependencyProperty.Register(name, typeof(T), typeof(HistoryRow), new(value, name == nameof(ShowRaw) ? (d, _) => ((HistoryRow)d).Apply() : null));
+        DependencyProperty.Register(name, typeof(T), typeof(HistoryRow), new PropertyMetadata(value));
 
     static HistoryRow() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(HistoryRow), new FrameworkPropertyMetadata(typeof(HistoryRow)));
@@ -86,9 +85,7 @@ public class HistoryRow : Control
     public string AppLabel { get => (string)GetValue(AppLabelProperty); set => SetValue(AppLabelProperty, value); }
     public string Stamp { get => (string)GetValue(StampProperty); set => SetValue(StampProperty, value); }
     public string Cleaned { get => (string)GetValue(CleanedProperty); set => SetValue(CleanedProperty, value); }
-    public string Raw { get => (string)GetValue(RawProperty); set => SetValue(RawProperty, value); }
-    public Visibility RawVisibility { get => (Visibility)GetValue(RawVisibilityProperty); set => SetValue(RawVisibilityProperty, value); }
-    public bool ShowRaw { get => (bool)GetValue(ShowRawProperty); set => SetValue(ShowRawProperty, value); }
+    public bool FullText { get => (bool)GetValue(FullTextProperty); set => SetValue(FullTextProperty, value); }
     public bool IsCopied { get => (bool)GetValue(IsCopiedProperty); set => SetValue(IsCopiedProperty, value); }
 
     public static DateTime Local(DateTime date) => date.ToLocalTime();
@@ -109,8 +106,6 @@ public class HistoryRow : Control
         AppLabel = entry.AppName.Length == 0 ? "Unknown app" : entry.AppName;
         Stamp = StampFor(entry.Date);
         Cleaned = entry.Cleaned;
-        Raw = entry.Raw;
-        RawVisibility = ShowRaw && entry.Raw != entry.Cleaned ? Visibility.Visible : Visibility.Collapsed;
     }
 
     protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e)

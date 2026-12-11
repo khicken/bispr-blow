@@ -58,6 +58,7 @@ struct DashboardView: View {
         case history = "History"
         case dictionary = "Dictionary"
         case team = "Team"
+        case styles = "Styles"
         case settings = "Settings"
         var id: String { rawValue }
 
@@ -67,6 +68,7 @@ struct DashboardView: View {
             case .history: return "clock.arrow.circlepath"
             case .dictionary: return "character.book.closed"
             case .team: return "person.2"
+            case .styles: return "textformat"
             case .settings: return "gearshape"
             }
         }
@@ -77,7 +79,7 @@ struct DashboardView: View {
         static let groups: [(title: String, items: [Section])] = [
             ("Activity", [.home, .history]),
             ("Vocabulary", [.dictionary, .team]),
-            ("App", [.settings]),
+            ("App", [.styles, .settings]),
         ]
     }
 
@@ -178,6 +180,7 @@ struct DashboardView: View {
             case .history: HistoryView(history: history)
             case .dictionary: DictionaryView(settings: settings)
             case .team: TeamPage(settings: settings, cloud: CloudClient.shared)
+            case .styles: StylesView(settings: settings)
             case .settings: SettingsView(settings: settings)
             }
         }

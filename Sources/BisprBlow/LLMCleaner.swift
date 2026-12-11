@@ -23,6 +23,9 @@ actor LLMCleaner {
     private let settings: AppSettings
     // Resolved once per launch, re-resolved when the mode changes or the endpoint fails.
     private var resolved: (endpoint: Endpoint, model: String, cleanup: AppSettings.Cleanup)?
+    // Which prefix the last dictation used, so a re-warm leaves that one cached. LocalEngine keeps
+    // ONE prompt sequence, and a switch costs a re-prefill of the whole static prefix.
+    private var lastLowTouch = true
 
     init(settings: AppSettings = .shared) {
         self.settings = settings
@@ -45,11 +48,8 @@ actor LLMCleaner {
     func clean(_ raw: String, context: AppContext) async -> (text: String, provider: String) {
         let result = await cleaned(raw, context: context)
         var text = Self.numberedList(Self.applyVocabulary(result.text, vocabulary: settings.vocabulary))
-        if settings.lowercaseSentences {
-            text = Self.lowercaseSentenceStarts(text, keeping: settings.vocabulary)
-        }
-        if !settings.endWithPeriod {
-            text = Self.droppingTrailingPeriod(text)
+        if let style = StyleContext(context).map({ settings.styles[$0] ?? $0.defaultStyle }) {
+            text = style.apply(text, vocabulary: settings.vocabulary)
         }
         return (text, result.provider)
     }
@@ -57,6 +57,7 @@ actor LLMCleaner {
     private func cleaned(_ raw: String, context: AppContext) async -> (text: String, provider: String) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return ("", "none") }
+        let corrections = context.category != .coding
 
         // At or below 8 words the model never runs: it is measurably worse than the rules there, and
         // the way it is worse is what users report as "it cuts off my words". Measured over 100 real
@@ -66,7 +67,7 @@ actor LLMCleaner {
         // words, and losesContent/dropsTail are floored at 12 content words. Re-derive from
         // history.json, not by feel. `applyVocabulary` runs in `clean`, so respelling still happens.
         if trimmed.split(whereSeparator: \.isWhitespace).count <= Self.verbatimWords {
-            return (Self.ruleClean(trimmed), "rules")
+            return (Self.ruleClean(trimmed, corrections: corrections), "rules")
         }
 
         if resolutionIsStale { resolved = nil }
@@ -74,12 +75,13 @@ actor LLMCleaner {
             resolved = await resolveEndpoint()
         }
         guard let (endpoint, model, _) = resolved else {
-            return (Self.ruleClean(trimmed), "rules")
+            return (Self.ruleClean(trimmed, corrections: corrections), "rules")
         }
 
         // Coding gets the low-touch prompt: prose polish buys nothing and a reworded identifier costs
         // everything.
         let lowTouch = context.category == .coding
+        lastLowTouch = lowTouch
         let words = trimmed.split(whereSeparator: \.isWhitespace).count
         let deadline = Self.deadlineMs(words: words, careful: settings.cleanup == .accurate)
 
@@ -91,16 +93,16 @@ actor LLMCleaner {
             // Not an endpoint failure, so `resolved` stands — the model is there, it was just slow. No
             // escalation either: a bigger model is slower, and slow was the problem.
             logLine("cleanup exceeded \(deadline)ms; using rules")
-            return (Self.ruleClean(trimmed), "rules")
+            return (Self.ruleClean(trimmed, corrections: corrections), "rules")
         case .failed(let error):
             logLine("LLM cleanup failed (\(error)); using rule-based fallback")
             resolved = nil
-            return (Self.ruleClean(trimmed), "rules")
+            return (Self.ruleClean(trimmed, corrections: corrections), "rules")
         case .rejected:
             // A guard refused. Disfluent speech retries once on the careful model, because rules would
             // ship it barely cleaned. Speech with nothing for the rules to strip is already clean, and
             // the careful model only echoes it back after 2-3 s of load and generation.
-            let rules = Self.ruleClean(trimmed)
+            let rules = Self.ruleClean(trimmed, corrections: corrections)
             guard settings.cleanup == .fast,
                   rules.lowercased() != trimmed.lowercased(),
                   let careful = await firstModel(at: endpoint, for: .accurate),
@@ -149,15 +151,18 @@ actor LLMCleaner {
                 try await self.complete(endpoint: endpoint, model: model, messages: messages)
             }
             // Empty output falls back to rule-cleaned text, not the bare transcript.
-            let result = Self.sanitize(cleaned, fallback: Self.ruleClean(trimmed))
+            let corrections = context.category != .coding
+            let result = Self.sanitize(cleaned, fallback: Self.ruleClean(trimmed, corrections: corrections))
             if let why = Self.rejection(result, raw: trimmed, lowTouch: lowTouch,
                                         allowed: Self.allowedTerms(vocabulary: settings.vocabulary,
                                                                    draftTerms: context.draftTerms)) {
                 logLine("cleanup \(why.rawValue) (\(result.count) of \(trimmed.count) chars)")
                 return .rejected
             }
-            // Whatever fillers the model left in, take out deterministically.
-            return .ok(Self.stripFillers(result))
+            // Whatever fillers the model left in, take out deterministically. The 0.6b also leaves
+            // closed-class self-corrections in ("Tuesday, no, Wednesday"); never on the coding path.
+            let stripped = Self.stripFillers(result, repeats: corrections ? .cautious : .off)
+            return .ok(lowTouch ? stripped : Self.applySelfCorrections(stripped))
         } catch is DeadlineExceeded {
             return .deadline
         } catch {
@@ -235,19 +240,24 @@ actor LLMCleaner {
     }
 
     // Called as a dictation starts: if the model was freed while idle, loading it now overlaps the
-    // load with the speaking instead of spending the cleanup deadline on it.
+    // load with the speaking instead of spending the cleanup deadline on it. Only the prefix the last
+    // dictation used: a short dictation released mid-warm waits for every warm queued ahead of it.
     func prepare() async {
         guard let resolved, resolved.endpoint.isInProcess else { return }
         if await LocalEngine.shared.loadedModel == resolved.model {
             await LocalEngine.shared.keepLoaded()
         } else {
-            await warmUp()
+            await warmUp(prefixes: [lastLowTouch])
         }
     }
 
     // Resolves the endpoint and fires a tiny completion so the model loads and both prompt prefixes
     // enter the KV cache at launch instead of on the first dictation.
     func warmUp() async {
+        await warmUp(prefixes: [!lastLowTouch, lastLowTouch])
+    }
+
+    private func warmUp(prefixes: [Bool]) async {
         // Build the English word list now rather than inside the first dictation's deadline.
         _ = Self.englishWords
         if resolutionIsStale { resolved = nil }
@@ -256,9 +266,10 @@ actor LLMCleaner {
         // No deadline here: this call is the one that loads the model. Only the resolved model —
         // LocalEngine holds ONE resident model, so warming the careful one would swap it back out and
         // hand the first real dictation a cold load. It also keeps ONE cached prompt sequence, so of
-        // these two warms only the last survives: lowTouch goes last because coding is the dominant
-        // context and a category switch costs only a prefix re-prefill (~0.3-0.9s), not a model load.
-        for lowTouch in [false, true] {
+        // these warms only the last survives, and that is the prefix the last dictation used (lowTouch
+        // before any). A fixed lowTouch-last order cost every general dictation after a warm-up
+        // +330-420ms (measured 404-635ms vs 66-241ms), and 234 of 252 real dictations were general.
+        for lowTouch in prefixes {
             var messages = Self.staticPrefix(vocabulary: settings.vocabulary, lowTouch: lowTouch)
             messages.append(["role": "user", "content": "App: Notes (general)\nTranscript: ok"])
             _ = try? await complete(endpoint: endpoint, model: model, messages: messages)

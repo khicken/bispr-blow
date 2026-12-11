@@ -229,10 +229,11 @@ public static class Theme
         Hex(0xFFFBD6), Hex(0x7C1FBF, 0.74), Hex(0xC6FF3D),
         Hex(0x1B0033), Hex(0xB80078), Hex(0x3D0066), Hex(0x7C1FBF),
         FontNames: ["Comic Sans MS", "Segoe Print"],
-        Sidebar: new Wash(Hex(0xFFE94D), Hex(0xFF8AD8), 70,
-            [new Glow(Hex(0x00E5FF, 0.55), 0.0, 1.0, 0.9), new Glow(Hex(0xC6FF3D, 0.55), 1.0, 0.0, 0.8)], Art: Motif.Unhinged, Aspect: SidebarAspect),
-        Panel: new Wash(Hex(0xFFD6F3), Hex(0xC9F7FF), 35,
-            [new Glow(Hex(0xFFE94D, 0.60), 1.0, 0.0, 0.8), new Glow(Hex(0xFF00A8, 0.28), 0.0, 1.0, 0.8), new Glow(Hex(0xC6FF3D, 0.40), 0.5, 0.5, 0.5)],
+        // The macOS mesh as WPF can draw it: chartreuse into lavender, with flesh-pink and acid glows.
+        Sidebar: new Wash(Hex(0xE9FF5C), Hex(0xD8C9FF), 110,
+            [new Glow(Hex(0xF2B5C9, 0.70), 0.2, 0.45, 0.6), new Glow(Hex(0xC8F07A, 0.60), 0.0, 0.9, 0.7)], Art: Motif.Unhinged, Aspect: SidebarAspect),
+        Panel: new Wash(Hex(0xF4FFD0), Hex(0xEFE3F2), 35,
+            [new Glow(Hex(0xF2B5C9, 0.45), 0.2, 0.4, 0.7), new Glow(Hex(0xCDB8FF, 0.40), 0.9, 0.9, 0.7)],
             Art: Motif.Unhinged, Aspect: PanelAspect));
 
     // ---- Colour helpers for custom themes

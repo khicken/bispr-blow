@@ -130,10 +130,10 @@ What survives is the one axis they can actually judge: Fast or Accurate
 adding a setting, ask whether it is a decision the user has any basis for
 making. Nothing in this app collapses, and nothing hides.
 
-**The section is "Writing", and it is not "Transcription".** Fast/Accurate and
-the lowercase switch share one card because both decide how the app writes what
-it heard. Nothing in it reaches the recognizer, so a heading naming transcription
-would promise that Accurate mishears fewer words — it does not; "prod" heard as
+**The section is "Writing", and it is not "Transcription".** The Writing card holds
+Fast/Accurate; the writing styles (Formal., Casual, very casual) live on the Styles
+page. Both decide how the app writes what it heard. Nothing in it reaches the
+recognizer, so a heading naming transcription would promise that Accurate mishears fewer words — it does not; "prod" heard as
 "proud" comes back wrong in both. "Cleanup" is the other wrong answer: accurate,
 but it is our name for our second stage, and the user did not know there were
 stages.
@@ -572,8 +572,8 @@ and the setting silently did nothing. A pattern loose enough to match a family
 will match its smallest member.
 
 **Output style is a post-pass, not a prompt rule.** Both settled cases — no em
-dashes, and the optional lowercase sentence starts (`AppSettings.lowercaseSentences`)
-— are substitutions applied after cleanup. A 0.6b model obeys a style instruction
+dashes, and the per-context writing style (`WritingStyle.apply`, chosen on the Styles page:
+Formal., Casual, very casual; coding gets none) — are substitutions applied after cleanup. A 0.6b model obeys a style instruction
 unreliably, the prompt prefix is cached for latency so every added line costs, and
 a post-pass holds on the rule-based fallback path too, where there is no model to
 instruct. Sentence casing is applied in `clean` around `cleaned`, because all six
@@ -617,9 +617,11 @@ the live endpoint) and a disfluent transcript.
 **The in-process engine holds ONE resident model and ONE cached prompt sequence.**
 Consequences, all load-bearing: warmUp warms only the resolved model (warming the
 careful one too would swap the fast one back out and hand the first real dictation a
-cold load); of warmUp's two prefix warms only the LAST survives, so lowTouch goes
-last on purpose — coding is the dominant context, and a category switch costs a
-prefix re-prefill (~0.3-0.9s, inside every deadline) rather than a model load; every
+cold load); of warmUp's two prefix warms only the LAST survives, so warmUp warms the
+prefix of the last dictation's category last (`lastLowTouch`), and before the first
+dictation coding stays last — a category switch costs a prefix re-prefill
+(~0.3-0.9s, inside every deadline) rather than a model load, and the common case
+pays none (see memory/cold-start.md); every
 escalation swaps models and pays the careful model's load plus a full prefill, which
 is why its deadline carries a +6s allowance; and after an escalation the fast model
 is re-warmed in the background or the next ordinary dictation pays the reload and

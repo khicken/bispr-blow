@@ -138,7 +138,7 @@ enum SelfCheck {
         precondition(LLMCleaner.applyVocabulary("check the mail in the rain", vocabulary: vocab)
                      == "check the mail in the rain")
 
-        // The trailing period comes off when "End with a period" is off, but only a lone final full
+        // The trailing period comes off in the casual styles, but only a lone final full
         // stop: question marks carry meaning and a trailing identifier keeps its dots.
         precondition(LLMCleaner.droppingTrailingPeriod("Blue Jays.") == "Blue Jays")
         precondition(LLMCleaner.droppingTrailingPeriod("Did the deploy work?") == "Did the deploy work?")
@@ -206,7 +206,9 @@ enum SelfCheck {
         precondition(!LLMCleaner.fewShot.contains { $0.1.contains("—") })
 
         checkLowercaseSentences()
+        checkWritingStyles()
         checkNumberedList()
+        checkDisfluencyRules()
         // Given both spellings, Parakeet's rescorer writes the spaced one. Unrelated phrases stay.
         precondition(Parakeet.boostable(["Bispr Blow", "BisprBlow", "Claude Code", "Claude"])
             == ["BisprBlow", "Claude Code", "Claude"])
@@ -435,6 +437,7 @@ enum SelfCheck {
         checkCorrections()
         checkVoiceCommands()
         checkFieldLabel()
+        checkCaretJoin()
         checkHistoryRoundTrip()
         checkShortcuts()
         checkGestures()

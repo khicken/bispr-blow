@@ -94,49 +94,6 @@ static class Motifs
         return Poly(pts, closed: true);
     }
 
-    static Geometry Zigzag(Point from, double step, int count, double rise, double tilt)
-    {
-        var pts = new List<Point>();
-        for (var i = 0; i <= count; i++)
-        {
-            var dx = i * step;
-            var dy = i % 2 == 0 ? 0 : rise;
-            pts.Add(new Point(from.X + dx * Math.Cos(tilt) - dy * Math.Sin(tilt), from.Y + dx * Math.Sin(tilt) + dy * Math.Cos(tilt)));
-        }
-        return Poly(pts);
-    }
-
-    static Geometry Squiggle(Point from, double length, double amp, double cycles, double tilt)
-    {
-        var pts = new List<Point>();
-        for (var i = 0; i <= 28; i++)
-        {
-            var t = i / 28.0;
-            var dx = t * length;
-            var dy = Math.Sin(t * cycles * Math.PI * 2) * amp;
-            pts.Add(new Point(from.X + dx * Math.Cos(tilt) - dy * Math.Sin(tilt), from.Y + dx * Math.Sin(tilt) + dy * Math.Cos(tilt)));
-        }
-        return Poly(pts);
-    }
-
-    static Geometry Blob(Point c, double r, Rng rng)
-    {
-        var pts = new List<Point>();
-        const int n = 9;
-        var radii = Enumerable.Range(0, n).Select(_ => r * rng.Range(0.7, 1.15)).ToArray();
-        for (var i = 0; i < 48; i++)
-        {
-            var t = i / 48.0 * n;
-            var k = (int)t;
-            var u = t - k;
-            u = u * u * (3 - 2 * u);
-            var rad = radii[k % n] * (1 - u) + radii[(k + 1) % n] * u;
-            var a = i / 48.0 * Math.PI * 2;
-            pts.Add(new Point(c.X + Math.Cos(a) * rad, c.Y + Math.Sin(a) * rad));
-        }
-        return Poly(pts, closed: true);
-    }
-
     static Geometry Sparkle(Point c, double r) => Star(c, r, r * 0.22, 4, 0);
 
     // Wave bands, ripples and bubbles.
@@ -188,24 +145,96 @@ static class Motifs
             Fill(g, C(0xFFFFFF, 0.5), Sparkle(new Point(f.Left + f.Width * rng.Range(0.08, 0.92), h * rng.Range(0.05, 0.6)), rng.Range(1.4, 2.4)));
     }
 
-    // Loud on purpose. The ink stays near-black violet; every shape sits under it at partial strength.
+    // Soft masses with no outlines, matching the macOS art: a bruise, an acid glow half off the
+    // edge, one lumpy body smeared downward, a fleshy mass with a void eaten out of it, one small
+    // orange-red seed, and sideways smears. WPF drawings have no blur and no blend modes, so each
+    // edge is feathered by stacking the shape at a few sizes, each faint, which keeps its lumps.
+    // The page wash sits under cards, so everything there is fainter.
     static void Unhinged(DrawingGroup g, Rect f)
     {
         var h = f.Height;
+        var m = Math.Min(f.Width, h);
         var rng = new Rng(61);
-        uint[] loud = [0xFF00A8, 0xC6FF3D, 0x00E5FF, 0xFFD60A, 0x8B27C9, 0xFF6B00];
+        var k = f.Width > h ? 0.45 : 1.0;
         Point At(double x, double y) => new(f.Left + f.Width * x, h * y);
-        for (var i = 0; i < 6; i++)
-            Fill(g, C(loud[i], 0.34), Blob(At(rng.Range(0.05, 0.95), rng.Range(0.05, 0.95)), h * rng.Range(0.10, 0.20), rng));
-        for (var i = 0; i < 4; i++)
-            Line(g, C(loud[(i * 2 + 1) % 6], 0.55), h * 0.014, Zigzag(At(rng.Range(0.0, 0.7), rng.Range(0.1, 0.9)), h * 0.045, 9, h * 0.04, rng.Range(-0.5, 0.5)), round: false);
-        for (var i = 0; i < 4; i++)
-            Line(g, C(loud[(i * 2) % 6], 0.50), h * 0.016, Squiggle(At(rng.Range(0.0, 0.7), rng.Range(0.05, 0.95)), f.Width * 0.30, h * 0.03, 3, rng.Range(-0.6, 0.6)));
-        for (var i = 0; i < 6; i++)
-            Fill(g, C(loud[(i + 2) % 6], 0.50), Star(At(rng.Range(0.05, 0.95), rng.Range(0.05, 0.95)), h * rng.Range(0.035, 0.07), h * 0.02, 5, rng.Range(-0.8, 0.8)));
-        for (var i = 0; i < 10; i++)
-            Fill(g, C(0xFFFFFF, 0.75), Sparkle(At(rng.Range(0.03, 0.97), rng.Range(0.03, 0.97)), h * rng.Range(0.015, 0.035)));
-        for (var i = 0; i < 5; i++)
-            Line(g, C(0x1B0033, 0.25), h * 0.008, Circle(f.Left + f.Width * rng.Range(0.05, 0.95), h * rng.Range(0.05, 0.95), h * rng.Range(0.02, 0.05)));
+
+        Soft(g, [Organic(At(0.18, 0.78), m * 0.5, 6, 0.35, 1.5, 0.8, -0.4, rng)], 0xB28CFF, 0.35 * k, 0.5);
+        Soft(g, [Organic(At(0.95, 0.9), m * 0.32, 6, 0.3, 1.4, 0.9, 0.3, rng)], 0xD4FF3A, 0.55 * k, 0.45);
+
+        var body = Organic(new Point(0, 0), m * 0.2, 11, 0.38, 1.3, 0.7, 0.2, rng);
+        var top = At(0.66, 0.2);
+        for (var i = 35; i >= 0; i--)
+        {
+            var t = i / 35.0;
+            var (sx, sy) = (1 - t * 0.55, 1 + t * 0.4);
+            var (dx, dy) = (top.X + Math.Sin(t * 5.5) * m * 0.05 * t, top.Y + t * h * 0.62);
+            var copy = body.Select(p => new Point(p.X * sx + dx, p.Y * sy + dy));
+            Fill(g, C(t < 0.55 ? 0x8A5CFFu : 0xFF6A3Du, (i == 0 ? 0.8 : 0.1 * (1 - t)) * k), Poly(copy, closed: true));
+        }
+
+        var flesh = At(0.3, 0.42);
+        Soft(g, [Organic(flesh, m * 0.3, 7, 0.25, 0.85, 1.25, 0.6, rng),
+                 Organic(new Point(flesh.X + m * 0.08, flesh.Y - m * 0.08), m * 0.13, 5, 0.4, 1.6, 0.7, -0.3, rng)],
+             0xFF7FA8, 0.6 * k, 0.15);
+
+        Soft(g, [Organic(At(0.84, 0.64), m * 0.08, 5, 0.2, 1.8, 0.6, -0.5, rng)], 0xFF4A1C, 0.8 * k, 0.6);
+
+        for (var i = 0; i < 7; i++)
+        {
+            var y = h * rng.Range(0.15, 0.9);
+            var x0 = f.Left + f.Width * rng.Range(0, 0.4);
+            var length = f.Width * rng.Range(0.3, 0.9);
+            var thick = m * rng.Range(0.005, 0.025);
+            var lime = C(0xD4FF3A, 0.35 * k);
+            var smear = new LinearGradientBrush(
+                new GradientStopCollection { new GradientStop(C(0xD4FF3A, 0), 0), new GradientStop(lime, 0.5), new GradientStop(C(0xD4FF3A, 0), 1) },
+                new Point(0, 0.5), new Point(1, 0.5));
+            Paint(g, smear, new EllipseGeometry(new Rect(x0, y, length, thick)));
+        }
+    }
+
+    // A closed lumpy outline: random radii around a circle, eased between, then stretched and turned.
+    static List<Point> Organic(Point c, double r, int lobes, double wobble, double sx, double sy, double tilt, Rng rng)
+    {
+        var radii = Enumerable.Range(0, lobes).Select(_ => r * rng.Range(1 - wobble, 1 + wobble)).ToArray();
+        var pts = new List<Point>();
+        for (var i = 0; i < 64; i++)
+        {
+            var t = i / 64.0 * lobes;
+            var n = (int)t;
+            var u = t - n;
+            u = u * u * (3 - 2 * u);
+            var rad = radii[n % lobes] * (1 - u) + radii[(n + 1) % lobes] * u;
+            var a = i / 64.0 * Math.PI * 2;
+            var (x, y) = (Math.Cos(a) * rad * sx, Math.Sin(a) * rad * sy);
+            pts.Add(new Point(c.X + x * Math.Cos(tilt) - y * Math.Sin(tilt), c.Y + x * Math.Sin(tilt) + y * Math.Cos(tilt)));
+        }
+        return pts;
+    }
+
+    // Stand-in for a blur: the shape (and any hole cut from it) drawn seven times, scaled about its
+    // first ring's centre from (1 - spread/2) to (1 + spread/2), so the layers pile up to `alpha` in
+    // the middle and thin out across the edge.
+    static void Soft(DrawingGroup g, List<Point>[] rings, uint rgb, double alpha, double spread)
+    {
+        const int layers = 7;
+        var each = 1 - Math.Pow(1 - alpha, 1.0 / layers);
+        var cx = rings[0].Average(p => p.X);
+        var cy = rings[0].Average(p => p.Y);
+        for (var i = 0; i < layers; i++)
+        {
+            var s = 1 + spread * (i / (double)(layers - 1) - 0.5);
+            var group = new GeometryGroup { FillRule = FillRule.EvenOdd };
+            foreach (var ring in rings)
+                group.Children.Add(Poly(ring.Select(p => new Point(cx + (p.X - cx) * s, cy + (p.Y - cy) * s)), closed: true));
+            Fill(g, C(rgb, each), group);
+        }
+    }
+
+    static void Paint(DrawingGroup g, Brush b, Geometry geo)
+    {
+        b.Freeze();
+        geo.Freeze();
+        g.Children.Add(new GeometryDrawing(b, null, geo));
     }
 }

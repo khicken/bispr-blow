@@ -31,6 +31,56 @@ extension SelfCheck {
         precondition(lower("   Spaced   out  ") == "   spaced   out  ")
     }
 
+    // The three styles, which context picks one, and the move off the two old switches.
+    static func checkWritingStyles() {
+        let text = "I can send it. Then Sam replies."
+        precondition(WritingStyle.formal.apply(text, vocabulary: []) == "I can send it. Then Sam replies.")
+        precondition(WritingStyle.formal.apply("Ship it", vocabulary: []) == "Ship it.")
+        precondition(WritingStyle.formal.apply("Did it work?", vocabulary: []) == "Did it work?")
+        precondition(WritingStyle.casual.apply(text, vocabulary: []) == "I can send it. Then Sam replies")
+        precondition(WritingStyle.veryCasual.apply("Ship it. I think Sam agrees.", vocabulary: [])
+                     == "ship it. I think Sam agrees")
+        precondition(WritingStyle.veryCasual.apply("Kubernetes is down.", vocabulary: ["Kubernetes"])
+                     == "Kubernetes is down")
+        // The preview is the post-pass itself.
+        precondition(WritingStyle.formal.sample.hasSuffix(".") && WritingStyle.formal.sample.first == "H")
+        precondition(!WritingStyle.casual.sample.hasSuffix(".") && WritingStyle.casual.sample.first == "H")
+        precondition(!WritingStyle.veryCasual.sample.hasSuffix(".") && WritingStyle.veryCasual.sample.first == "h")
+
+        func context(_ id: String, _ title: String = "") -> StyleContext? {
+            StyleContext(AppContext(bundleID: id, appName: "", windowTitle: title))
+        }
+        precondition(context("com.tinyspeck.slackmacgap") == .messages)
+        precondition(context("com.apple.mail") == .email)
+        precondition(context("com.superhuman.electron") == .email)
+        precondition(context("com.google.Chrome", "Inbox - Gmail") == .email)
+        precondition(context("com.google.Chrome", "Docs") == .other)
+        precondition(context("com.apple.Notes") == .other)
+        precondition(context("com.apple.Terminal") == nil)
+
+        func migrated(_ values: [String: Bool]) -> [StyleContext: WritingStyle] {
+            let suite = "bisprblow.selfcheck.styles"
+            let defaults = UserDefaults(suiteName: suite)!
+            defaults.removePersistentDomain(forName: suite)
+            defer { defaults.removePersistentDomain(forName: suite) }
+            for (key, value) in values { defaults.set(value, forKey: key) }
+            let styles = WritingStyle.load(from: defaults)
+            precondition(defaults.object(forKey: "lowercaseSentences") == nil, "old key left behind")
+            precondition(WritingStyle.load(from: defaults) == styles, "migration is not stable")
+            return styles
+        }
+        func all(_ style: WritingStyle) -> [StyleContext: WritingStyle] {
+            Dictionary(uniqueKeysWithValues: StyleContext.allCases.map { ($0, style) })
+        }
+        precondition(migrated(["lowercaseSentences": true, "endWithPeriod": true]) == all(.veryCasual))
+        precondition(migrated(["endWithPeriod": true]) == all(.formal))
+        precondition(migrated(["lowercaseSentences": true]) == all(.veryCasual))
+        let defaults: [StyleContext: WritingStyle] = [.messages: .casual, .email: .formal, .other: .formal]
+        precondition(migrated(["lowercaseSentences": false]) == defaults)
+        precondition(migrated(["lowercaseSentences": false, "endWithPeriod": false]) == defaults)
+        precondition(migrated([:]) == [.messages: .casual, .email: .formal, .other: .formal])
+    }
+
     // The coding path promises the model may only delete, repunctuate and respell; `rewordsContent`
     // makes that a fact. Every case here is one the few-shot demonstrates or the bench caught.
     static func checkLowTouchInvariant() {
@@ -226,5 +276,65 @@ extension SelfCheck {
         }
         // Already formatted, by the model or the speaker.
         precondition(list("Steps:\n1. Build\n2. Ship") == "Steps:\n1. Build\n2. Ship")
+    }
+
+    // Filler "like", stutters and closed-class self-corrections that history.json showed surviving
+    // (2026-12-10, memory/cleanup-quality.md), and the real uses of "like" that must not go.
+    static func checkDisfluencyRules() {
+        func rules(_ s: String) -> String { LLMCleaner.ruleClean(s, corrections: true) }
+        func post(_ s: String) -> String { LLMCleaner.stripFillers(s) }
+        // Shipped from the model path: "they say like like, but".
+        precondition(post("sometimes they say like like, but why") == "sometimes they say like, but why")
+        precondition(rules("I keep, like, like, messing it up.") == "I keep messing it up.")
+        precondition(post("an option to like um like add or remove") == "an option to like add or remove")
+        // Stutters survive the model; collapse them after it too.
+        precondition(post("like a simulation simulation view") == "like a simulation view")
+        precondition(post("send me a link to that that spins it up") == "send me a link to that spins it up")
+        precondition(rules("I, I think we should ship it") == "I think we should ship it")
+        precondition(rules("the the tests pass") == "The tests pass")
+        // On the model path only same-case repeats of words never doubled on purpose go; the coding
+        // path takes none out.
+        func model(_ s: String) -> String { LLMCleaner.stripFillers(s, repeats: .cautious) }
+        precondition(model("It was the the tests") == "It was the tests")
+        precondition(model("I had had enough") == "I had had enough")
+        precondition(model("She knew that that was true") == "She knew that that was true")
+        precondition(model("It was really really slow") == "It was really really slow")
+        precondition(model("Will will arrive Friday") == "Will will arrive Friday")
+        precondition(model("No no no, stop") == "No no no, stop")
+        precondition(model("It is what it is is fine") == "It is what it is is fine")
+        precondition(LLMCleaner.stripFillers("the the tests", repeats: .off) == "the the tests")
+        // A number word before the first number makes it half of a number, not a slot.
+        precondition(rules("it costs thirty five, no, forty") == "It costs thirty five, no, forty")
+        precondition(rules("it costs twenty-one, no, thirty") == "It costs twenty-one, no, thirty")
+        // Deliberate repeats stay.
+        precondition(rules("Yep, yep.") == "Yep, yep.")
+        precondition(rules("Hello, hello.") == "Hello, hello.")
+        precondition(rules("It was really, really slow.") == "It was really, really slow.")
+        // Sentence-initial restart "like".
+        precondition(post("Like you're just putting random text here.") == "You're just putting random text here.")
+        precondition(post("We are spending. Like why can't we cut it?") == "We are spending. Why can't we cut it?")
+        precondition(post("It looks bad. Like make it read more natural.") == "It looks bad. Make it read more natural.")
+        precondition(post("and like we're not done") == "and we're not done")
+        // Approximating adverbs after a word that cannot make "like" the verb.
+        precondition(post("so the agents can like easily use that") == "so the agents can easily use that")
+        precondition(post("it is like really slow") == "it is really slow")
+        precondition(post("you are gonna like actually provide data") == "you are gonna actually provide data")
+        // Real "like" — verb, comparison, "as" — is never touched.
+        for keep in ["I like it.", "It looks like rain.", "Do it like this.", "Like this customer issue.",
+                     "Like I said, it works.", "Like we did last time.", "I would like to go.",
+                     "It sounds like really bad news.", "I used to like really spicy food.",
+                     "You can like really obscure bands.", "People like you.", "Something like that.",
+                     "Feels like a bug.", "Try it and like it.", "Like what?"] {
+            precondition(rules(keep) == keep, "real like eaten: \(keep)")
+        }
+        // Closed-class self-corrections, only when asked (never on the coding path).
+        precondition(rules("send it Tuesday, no, Wednesday") == "Send it Wednesday")
+        precondition(rules("meet at 2 actually 3") == "Meet at 3")
+        precondition(rules("we need two, no, three, sorry, four servers") == "We need four servers")
+        precondition(LLMCleaner.ruleClean("send it Tuesday, no, Wednesday") == "Send it Tuesday, no, Wednesday")
+        precondition(rules("There's one, no one else.") == "There's one, no one else.")
+        precondition(rules("Is it Tuesday? No, Wednesday.") == "Is it Tuesday? No, Wednesday.")
+        precondition(rules("Friday, no meetings.") == "Friday, no meetings.")
+        precondition(rules("We could do Redis, or actually Postgres.") == "We could do Redis, or actually Postgres.")
     }
 }

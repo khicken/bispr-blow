@@ -18,8 +18,14 @@ extension LLMCleaner {
                                          "my", "their", "his", "her", "its", "is", "are", "was", "be",
                                          "very"]
 
-    static func stripFillers(_ text: String) -> String {
-        var text = text
+    // How much of a stutter `stripFillers` takes out. The rule path trusts that nobody repeats a word
+    // on purpose; a model's output was already cleaned, so a repeat left in it is more likely real
+    // ("I had had enough"), and on the coding path repeats can be identifiers or commands.
+    enum RepeatMode { case all, cautious, off }
+
+    static func stripFillers(_ text: String, repeats: RepeatMode = .all) -> String {
+        // Stutters first too, so a model's "like like," collapses before the comma-bracketed pass.
+        var text = collapseRepeats(text, mode: repeats)
         let hard = hardFillers.joined(separator: "|")
         // A filler standing as its own sentence takes its full stop with it, or "Oh. Uh. the login
         // flow" comes out "Oh.. the login flow". Looped: one call rewrites each match once and a
@@ -68,13 +74,115 @@ extension LLMCleaner {
         // a transcript never contains one.
         text = text.replacingOccurrences(
             of: "(?i)(^|[.!?]\\s+)(?:like|you know),\\s*", with: "$1\u{1}", options: .regularExpression)
+        text = stripBareLike(text)
         while let mark = text.range(of: "\u{1}") {
             let rest = text[mark.upperBound...]
             text = String(text[..<mark.lowerBound]) + rest.prefix(1).uppercased() + String(rest.dropFirst())
         }
-        // Bare "like" mid-sentence ("it could be like closer to") is left to the prompt: telling
-        // filler from comparison needs both sides, and a wrong guess eats "sounds like really bad news".
-        return tidy(text)
+        // Removing a filler can leave a stutter behind ("like um like" → "like like").
+        return tidy(collapseRepeats(text, mode: repeats))
+    }
+
+    // Bare "like" with no comma, only in shapes where it cannot be the verb or a comparison. The rest
+    // ("it could be like closer to") stays with the prompt: a wrong guess eats "sounds like really
+    // bad news", "I like it", "do it like this". In history.json (500 dictations, 2026-12-10) the
+    // 0.6b left a filler "like" in 30+ model cleanups; these shapes are the ones with no real reading.
+    //
+    // What follows has to be a speaker restarting ("Like I understand", "Like why", "and like
+    // we're"), never a verb that turns "like" into "as" ("Like I said", "like we did last time").
+    private static let likeRestart = "(?:i|i'm|you|you're|we|we're|they|they're|he|she|it's|there's|that's"
+        + "|why|please|maybe|make|just|literally|actually|honestly|basically|currently)"
+    private static let likeAsVerbs = "(?:said|say|says|mentioned|discussed|talked|agreed|did|do|does|"
+        + "had|have|planned|wanted|expected|thought|told|showed|asked|suggested|know)"
+    // An approximating adverb after "like" ("can like easily use", "is like really slow") is filler
+    // when the word before cannot make "like" the verb. After "to" or a modal it still can — "used
+    // to like really spicy food", "you can like really obscure bands" — so those hosts take only
+    // the adverbs that never modify an object.
+    private static let likeCopulas = "(?:is|are|was|were|be|it's|that's|and|but|or|so|then|because)"
+    private static let likeModals = "(?:to|can|could|should|will|gonna|wanna|gotta)"
+    private static let likeSentenceAdverbs = "(?:actually|literally|basically|definitely|probably|"
+        + "honestly|easily|currently)"
+
+    static func stripBareLike(_ text: String) -> String {
+        var text = text
+        // Sentence-initial, and after a conjunction that opens a restart: "Like why can't we",
+        // "and like we're not". `\u{1}` is the capital marker `stripFillers` may have left.
+        text = text.replacingOccurrences(
+            of: "(?i)(^|[.!?]\\s+|\u{1})like\\s+(?=\(likeRestart)\\s+(?!\(likeAsVerbs)\\b)\\w)",
+            with: "$1\u{1}", options: .regularExpression)
+        text = text.replacingOccurrences(
+            of: "(?i)\\b(and|but|or|so)\\s+like\\s+(?=\(likeRestart)\\s+(?!\(likeAsVerbs)\\b)\\w)",
+            with: "$1 ", options: .regularExpression)
+        text = text.replacingOccurrences(
+            of: "(?i)\\b(\(likeCopulas))\\s+like\\s+(?=(?:\(likeSentenceAdverbs)|really|totally|super)\\b)",
+            with: "$1 ", options: .regularExpression)
+        text = text.replacingOccurrences(
+            of: "(?i)\\b(\(likeModals))\\s+like\\s+(?=\(likeSentenceAdverbs)\\b)",
+            with: "$1 ", options: .regularExpression)
+        return text
+    }
+
+    // A stutter: "the the", "I I", "simulation simulation". With commas between, only for words a
+    // speaker trips on rather than repeats for emphasis ("I, I think", "like, like, like"), and only
+    // mid-sentence, so "Yep, yep." and "really, really slow" are left alone.
+    //
+    // `.cautious` collapses only same-case repeats of words that are never doubled on purpose: "Will
+    // will" stays, and so do "had had", "that that", "really really", "no no" and the rest of
+    // `repeatable`.
+    private static let repeatable = "had|that|is|really|very|so|no|yes|yeah|yep|bye|ha|haha|now|well|too"
+        + "|more|much|many|far|long|go"
+
+    static func collapseRepeats(_ text: String, mode: RepeatMode = .all) -> String {
+        if mode == .off { return text }
+        if mode == .cautious {
+            var text = text.replacingOccurrences(
+                of: "\\b(?!(?i:\(repeatable))\\b)([A-Za-z][\\w']*)(\\s+\\1)+\\b", with: "$1",
+                options: .regularExpression)
+            text = text.replacingOccurrences(
+                of: "\\b(like|i|i'm|we|you|they|it|it's|the|a|to|and|but|my)(,\\s+\\1)+\\b(?=,?\\s+\\w)",
+                with: "$1", options: .regularExpression)
+            return text
+        }
+        var text = text.replacingOccurrences(
+            of: "(?i)\\b([a-z][\\w']*)(\\s+\\1)+\\b", with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(
+            of: "(?i)\\b(like|i|i'm|we|you|they|it|it's|the|a|to|and|but|so|is|my)(,\\s+\\1)+\\b(?=,?\\s+\\w)",
+            with: "$1", options: .regularExpression)
+        return text
+    }
+
+    // MARK: - Self-corrections
+
+    // "send it Tuesday, no, Wednesday" → "send it Wednesday". Only inside a closed class — weekdays,
+    // months, numbers, times — where both sides are plainly alternatives for one slot, so the swap
+    // cannot be a list ("X, or actually Y, or maybe Z" has no closed class). Never on the coding path:
+    // see CLAUDE.md, resolving a self-correction there is unrecoverable when it was really a list.
+    private static let correctionClasses: [String] = [
+        "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)",
+        // Not "may": it is a modal far more often than a month.
+        "(?:january|february|march|april|june|july|august|september|october|november|december)",
+        // Not right after a number word: in "thirty five, no, forty" the "five" is half of a number.
+        "(?<!\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|"
+            + "sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|"
+            + "hundred|thousand)[\\s-])"
+            + "(?:\\d+(?::\\d\\d)?(?:\\s?[ap]\\.?m\\.?)?|one|two|three|four|five|six|seven|eight|nine|ten|"
+            + "eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred|thousand)",
+    ]
+    // "no" needs its own punctuation, or "one, no one else" would read as a correction.
+    private static let correctionMarker =
+        "(?:(?:no[,.]|(?:sorry|wait|actually|i mean|or rather)[,.]?)\\s+){1,3}"
+
+    static func applySelfCorrections(_ text: String) -> String {
+        var text = text
+        for slot in correctionClasses {
+            let pattern = "(?i)\\b\(slot)[,.]?\\s+\(correctionMarker)(\(slot))(?!\\w)"
+            while true {
+                let next = text.replacingOccurrences(of: pattern, with: "$1", options: .regularExpression)
+                if next == text { break }
+                text = next
+            }
+        }
+        return text
     }
 
     // Collapse leftover whitespace and dangling commas. The lookahead is load-bearing: punctuation is
@@ -176,15 +284,11 @@ extension LLMCleaner {
 
     // MARK: - Rule-based fallback
 
-    static func ruleClean(_ raw: String) -> String {
-        // Immediately repeated words ("the the" → "the"). Before the fillers: the filler pass consumes
-        // the space it matched on, so "uh uh" keeps its second "uh" unless the pair collapsed first.
-        var text = raw.replacingOccurrences(
-            of: "(?i)\\b(\\w+)(\\s+\\1)+\\b",
-            with: "$1",
-            options: .regularExpression
-        )
-        text = stripFillers(text)
+    // `corrections` is false on the coding path, where a resolved self-correction may really have
+    // been a list of options; see `applySelfCorrections`.
+    static func ruleClean(_ raw: String, corrections: Bool = false) -> String {
+        var text = stripFillers(raw)
+        if corrections { text = applySelfCorrections(text) }
         if let first = text.first, first.isLowercase {
             text = first.uppercased() + text.dropFirst()
         }

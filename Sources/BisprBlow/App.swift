@@ -139,7 +139,7 @@ enum Main {
             let out: [String: Any] = ["lossy": why != nil, "reworded": why == .reworded,
                                       "reason": why?.rawValue ?? NSNull(),
                                       "text": why != nil ? LLMCleaner.ruleClean(raw)
-                                                         : LLMCleaner.stripFillers(result)]
+                                                         : LLMCleaner.stripFillers(result, repeats: .cautious)]
             print(String(data: try! JSONSerialization.data(withJSONObject: out), encoding: .utf8)!)
             return
         }

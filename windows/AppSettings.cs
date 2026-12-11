@@ -15,6 +15,26 @@ public record TeamMember(Guid Id, string Name, string Role)
 // spend. Which model runs is something the app works out.
 public enum Cleanup { Fast, Accurate }
 
+// How a dictation is written at the cursor. Formal. is capitals and full punctuation; Casual drops the
+// final period; very casual also starts sentences in lowercase.
+public enum WritingStyle { Formal, Casual, VeryCasual }
+
+// Where the text is going. Each has its own style.
+public enum StyleContext { Messages, Email, Other }
+
+public static class WritingStyleInfo
+{
+    // Capitalised and ended with a period, which every style starts from.
+    public const string SampleText = "Hey Sam, I can send the draft by Friday.";
+
+    public static string Label(this WritingStyle s) => s switch
+    {
+        WritingStyle.Formal => "Formal.",
+        WritingStyle.Casual => "Casual",
+        _ => "very casual",
+    };
+}
+
 public static class CleanupInfo
 {
     // What you get, on the row next to the name. The names already say which is quicker; what a user
@@ -39,8 +59,14 @@ public sealed class AppSettings : INotifyPropertyChanged
         public List<string> RosterNames { get; set; } = [];
         public bool SoundsEnabled { get; set; } = true;
         public bool AlwaysShowPill { get; set; } = true;
-        public bool LowercaseSentences { get; set; }
-        public bool EndWithPeriod { get; set; }
+        public WritingStyle? MessagesStyle { get; set; }
+        public WritingStyle? EmailStyle { get; set; }
+        public WritingStyle? OtherStyle { get; set; }
+        // The two switches the styles replaced. Read once to migrate, then dropped from the file.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? LowercaseSentences { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? EndWithPeriod { get; set; }
         public bool RestoreMicVolume { get; set; }
         public bool VoiceCommands { get; set; }
         public bool CheckForUpdates { get; set; } = true;
@@ -78,11 +104,31 @@ public sealed class AppSettings : INotifyPropertyChanged
             s = new();
         }
         s.Bindings ??= Enum.GetValues<ShortcutAction>().ToDictionary(a => a.Key(), a => a.Defaults().ToList());
+        MigrateStyles();
         appearance = AppearanceFor(s.Appearance);
         // A custom look whose theme is gone (a hand-edited file) is the system look, not a blank one.
         if (appearance == Appearance.Custom && ActiveCustom is null) appearance = Appearance.System;
         systemIsDark = ReadSystemIsDark();
     }
+
+    // An old file carries the two switches; one style for all three contexts keeps what the user had.
+    // Both off was the default, not a choice, so it carries nothing; anything else starts on the defaults.
+    void MigrateStyles()
+    {
+        if (s.LowercaseSentences is null && s.EndWithPeriod is null) return;
+        if (MigratedStyle(s.LowercaseSentences ?? false, s.EndWithPeriod ?? false) is { } carried)
+        {
+            s.MessagesStyle ??= carried;
+            s.EmailStyle ??= carried;
+            s.OtherStyle ??= carried;
+        }
+        s.LowercaseSentences = null;
+        s.EndWithPeriod = null;
+        Save();
+    }
+
+    internal static WritingStyle? MigratedStyle(bool lowercase, bool period) =>
+        lowercase ? WritingStyle.VeryCasual : period ? WritingStyle.Formal : null;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -157,9 +203,24 @@ public sealed class AppSettings : INotifyPropertyChanged
         }
     }
 
-    // Post-passes on what lands at the cursor, so they hold on the rule-based path too.
-    public bool LowercaseSentences { get => s.LowercaseSentences; set { s.LowercaseSentences = value; Changed(); } }
-    public bool EndWithPeriod { get => s.EndWithPeriod; set { s.EndWithPeriod = value; Changed(); } }
+    // The style applied to what lands at the cursor, per context, so it holds on the rule-based path too.
+    public WritingStyle StyleFor(StyleContext context) => context switch
+    {
+        StyleContext.Messages => s.MessagesStyle ?? WritingStyle.Casual,
+        StyleContext.Email => s.EmailStyle ?? WritingStyle.Formal,
+        _ => s.OtherStyle ?? WritingStyle.Formal,
+    };
+
+    public void SetStyle(StyleContext context, WritingStyle style)
+    {
+        switch (context)
+        {
+            case StyleContext.Messages: s.MessagesStyle = style; break;
+            case StyleContext.Email: s.EmailStyle = style; break;
+            default: s.OtherStyle = style; break;
+        }
+        Changed("Styles");
+    }
 
     // Raise the input volume back to a healthy level before each dictation. Off by default: it writes
     // a system setting, so the user opts in rather than discovers it.

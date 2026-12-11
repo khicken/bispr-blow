@@ -10,6 +10,46 @@ static class SelfCheckInput
     {
         CheckShortcuts();
         CheckGestures();
+        CheckCaretJoin();
+    }
+
+    // A dictation joins the text left of the caret: mid-sentence it goes in lowercase, a word stuck
+    // to the previous one gets a space, and an unreadable field changes nothing. Mirrors checkCaretJoin.
+    static void CheckCaretJoin()
+    {
+        var english = new HashSet<string> { "put", "was", "also", "the", "it" };
+        string Fit(string text, string? before, params string[] vocabulary) =>
+            CaretJoin.Fit(text, before, vocabulary, english.Contains);
+
+        Check.Equal(Fit("Was fine.", "The build "), "was fine.");
+        Check.Equal(Fit("Also the tests.", "and it passed, "), "also the tests.");
+        Check.Equal(Fit("Put it back.", "It broke. "), "Put it back.");
+        Check.Equal(Fit("Put it back.", "Did it break?"), " Put it back.");
+        Check.Equal(Fit("Put it back.", "Line one\n"), "Put it back.");
+        Check.Equal(Fit("Put it back.", "He said \"done.\" "), "Put it back.");
+        Check.Equal(Fit("I think so.", "and "), "I think so.");
+        Check.Equal(Fit("I'm in.", "and "), "I'm in.");
+        Check.Equal(Fit("I’ll do it.", "and "), "I’ll do it.");
+        Check.Equal(Fit("Northwind shipped.", "and ", "Northwind"), "Northwind shipped.");
+        Check.Equal(Fit("Sarah agreed.", "and "), "Sarah agreed.");
+        Check.Equal(Fit("API calls failed.", "and "), "API calls failed.");
+        Check.Equal(Fit("Was fine.", "the build"), " was fine.");
+        Check.Equal(Fit(", then stop.", "go"), ", then stop.");
+        Check.Equal(Fit("Was fine.", "("), "was fine.");
+        Check.Equal(Fit("Was fine.", "@"), "was fine.");
+        Check.Equal(Fit("Was fine.", "/"), "was fine.");
+        Check.Equal(Fit("Was fine.", "a-"), "was fine.");
+        Check.Equal(Fit("Was fine.", "你好"), "was fine.");
+        Check.Equal(Fit("Was fine.", "\""), "Was fine.");
+        Check.Equal(Fit("Put it back.", "see 5"), " put it back.");
+        Check.Equal(Fit("Was fine.", ""), "Was fine.");
+        Check.Equal(Fit("Was fine.", null), "Was fine.");
+        // The real word list: common words go lowercase, names the list only capitalises do not.
+        if (CaretJoin.LowercaseWords.Count > 0)
+        {
+            Check.That(CaretJoin.IsEnglish("was") && CaretJoin.IsEnglish("also") && CaretJoin.IsEnglish("put"));
+            Check.That(!CaretJoin.IsEnglish("sarah") && !CaretJoin.IsEnglish("monday"));
+        }
     }
 
     // Virtual-key codes the checks press.

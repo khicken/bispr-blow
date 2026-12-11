@@ -11,6 +11,9 @@ struct AppContext {
     // What the field calls itself — a placeholder, label or description ("Message #general").
     // Often the only thing a field exposes when empty, which is when `draft` has nothing to give.
     var fieldLabel: String = ""
+    // Up to 200 characters left of the caret, untrimmed; nil when the field does not say where its
+    // caret is. `CaretJoin` fits the dictation to it.
+    var beforeCaret: String? = nil
 
     enum Category: String {
         case messaging, coding, writing, browser, general
@@ -40,6 +43,16 @@ struct AppContext {
 
         return .general
     }
+
+    // Mail apps, and a mail site in a browser tab. Kept apart from `category` because Notes and Pages
+    // share `.writing` with Mail, and the cleanup prompt keys off that.
+    var isEmail: Bool {
+        let id = bundleID.lowercased()
+        if ["com.apple.mail", "com.microsoft.outlook", "com.readdle.smartemail", "com.superhuman"]
+            .contains(where: { id.contains($0) }) { return true }
+        let title = windowTitle.lowercased()
+        return category == .browser && (title.contains("gmail") || title.contains("outlook"))
+    }
 }
 
 enum ContextDetector {
@@ -56,7 +69,8 @@ enum ContextDetector {
             appName: app.localizedName ?? "",
             windowTitle: title,
             draft: field?.text ?? "",
-            fieldLabel: field?.label ?? ""
+            fieldLabel: field?.label ?? "",
+            beforeCaret: field?.beforeCaret
         )
     }
 
@@ -100,10 +114,11 @@ enum ContextDetector {
     // The focused field's text and its own name. Never reads a secure field: a password must not
     // reach a prompt, a log, or history. Selected text is folded in and leads, because a selection is
     // the user pointing at the words they mean.
-    private static func focusedField(pid: pid_t) -> (text: String, label: String)? {
+    private static func focusedField(pid: pid_t) -> (text: String, label: String, beforeCaret: String?)? {
         let deadline = Date().addingTimeInterval(0.12)
         guard let element = focused(pid: pid) else { return nil }
         guard let text = focusedText(element: element) else { return nil }
+        let beforeCaret = textBeforeCaret(element: element)
 
         var selection = ""
         if Date() < deadline {
@@ -128,7 +143,38 @@ enum ContextDetector {
                 break
             }
         }
-        return (selection.isEmpty ? text : selection + " " + text, label)
+        return (selection.isEmpty ? text : selection + " " + text, label, beforeCaret)
+    }
+
+    // The text left of the caret (or of the selection's start, which
+    // the dictation replaces). Asks the field for just that range first; some fields only answer for
+    // their whole value, so that is the fallback. AX ranges count UTF-16 units, hence NSString.
+    static func textBeforeCaret(element: AXUIElement, limit: Int = 200) -> String? {
+        var rangeValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success,
+            let rangeValue, CFGetTypeID(rangeValue) == AXValueGetTypeID()
+        else { return nil }
+        var caret = CFRange()
+        guard AXValueGetValue(rangeValue as! AXValue, .cfRange, &caret), caret.location >= 0
+        else { return nil }
+        if caret.location == 0 { return "" }
+
+        let start = max(0, caret.location - limit)
+        var wanted = CFRange(location: start, length: caret.location - start)
+        if let param = AXValueCreate(.cfRange, &wanted) {
+            var piece: CFTypeRef?
+            if AXUIElementCopyParameterizedAttributeValue(
+                element, kAXStringForRangeParameterizedAttribute as CFString, param, &piece) == .success,
+                let piece = piece as? String, (piece as NSString).length == wanted.length {
+                return piece
+            }
+        }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success,
+              let whole = value as? NSString, caret.location <= whole.length
+        else { return nil }
+        return whole.substring(with: NSRange(location: start, length: caret.location - start))
     }
 
     private static func focusedWindowTitle(pid: pid_t) -> String? {
