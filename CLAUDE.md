@@ -603,6 +603,11 @@ unreliably, the prompt prefix is cached for latency so every line costs, and the
 low-touch guards are blind to punctuation by design. The few-shot demonstrates the
 comma too, since demonstrations outweigh instructions at this size.
 
+**Fast sends 40 words and up to the careful model when it is installed** (`carefulWords`, Kaleb's
+choice on 2026-12-11: "Model by length"). That is 7% of 500 real dictations, and it is where
+qwen3-0.6b rewords long prompts and ships rules. Measured from a warm fast model, swap included:
+64 words 3.1 s, 92 words 4.3 s, 145 words 4.5 s. Short dictations keep the fast model.
+
 **A guard rejection escalates once to the careful model before falling back to rules.**
 The guards are the app's own signal that a dictation was too disfluent for the fast
 model, and shipping `ruleClean` on that signal is what "chunky" feels like. The retry

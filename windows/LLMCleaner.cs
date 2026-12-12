@@ -71,6 +71,15 @@ public partial class LLMCleaner
         var lowTouch = context.Category == AppCategory.Coding;
         var deadline = DeadlineMs(words, careful: settings.Cleanup == Cleanup.Accurate);
 
+        // Fast hands paragraphs to the careful model when it is installed. On the bench, qwen3-0.6b
+        // reworded every long agent prompt, so the guard fired and rules shipped; 1.7b reworded none.
+        if (settings.Cleanup == Cleanup.Fast && words >= CarefulWords
+            && FirstModel(Cleanup.Accurate) is { } longModel && longModel != r.Model)
+        {
+            Log.Line($"cleanup: {words} words, using {longModel}");
+            return await CarefulPassAsync(longModel, trimmed, context, lowTouch, words, corrections);
+        }
+
         var outcome = await AttemptAsync(r.Model, trimmed, context, lowTouch, deadline);
         switch (outcome.Kind)
         {
@@ -92,25 +101,32 @@ public partial class LLMCleaner
         if (settings.Cleanup != Cleanup.Fast || FirstModel(Cleanup.Accurate) is not { } careful || careful == r.Model)
             return (RuleClean(trimmed, corrections), "rules");
         Log.Line($"cleanup escalating to {careful}");
-        // Careful budget plus a cold-load allowance: LocalEngine holds one resident model, so
-        // escalating swaps it out and pays that model's load plus a full prefill.
-        var escalated = await AttemptAsync(careful, trimmed, context, lowTouch, DeadlineMs(words, careful: true) + 6000);
-        // Re-warm: the escalation just swapped the fast model out, and without this the next
-        // ordinary dictation pays the reload and misses its deadline.
+        return await CarefulPassAsync(careful, trimmed, context, lowTouch, words, corrections);
+    }
+
+    // One careful-model attempt; rules ship if it fails.
+    async Task<(string Text, string Provider)> CarefulPassAsync(string model, string trimmed, AppContext context,
+                                                                bool lowTouch, int words, bool corrections)
+    {
+        // Careful budget plus a cold-load allowance: LocalEngine holds one resident model, so the
+        // careful model swaps the fast one out and pays its load plus a full prefill.
+        var outcome = await AttemptAsync(model, trimmed, context, lowTouch, DeadlineMs(words, careful: true) + 6000);
+        // Re-warm: without this the next ordinary dictation pays the fast model's reload and misses
+        // its deadline.
         _ = WarmUpAsync();
-        switch (escalated.Kind)
+        switch (outcome.Kind)
         {
             case AttemptKind.Ok:
-                Log.Line("escalation cleaned it");
-                return (escalated.Text, OnDevice);
+                Log.Line("careful model cleaned it");
+                return (outcome.Text, OnDevice);
             case AttemptKind.Rejected:
-                Log.Line("escalation rejected too; using rules");
+                Log.Line("careful model rejected too; using rules");
                 break;
             case AttemptKind.Deadline:
-                Log.Line("escalation exceeded its deadline; using rules");
+                Log.Line("careful model exceeded its deadline; using rules");
                 break;
             default:
-                Log.Line($"escalation failed ({escalated.Text}); using rules");
+                Log.Line($"careful model failed ({outcome.Text}); using rules");
                 break;
         }
         return (RuleClean(trimmed, corrections), "rules");
@@ -167,6 +183,9 @@ public partial class LLMCleaner
         switched[^1] = switched[^1] with { Content = switched[^1].Content + "\n/no_think" };
         return switched;
     }
+
+    // At or above this many spoken words, Fast uses the careful model. 7% of 500 real dictations.
+    public const int CarefulWords = 40;
 
     // At or below this many spoken words the model is skipped; see the comment in `CleanedAsync`.
     public const int VerbatimWords = 8;

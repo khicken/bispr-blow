@@ -85,6 +85,16 @@ actor LLMCleaner {
         let words = trimmed.split(whereSeparator: \.isWhitespace).count
         let deadline = Self.deadlineMs(words: words, careful: settings.cleanup == .accurate)
 
+        // Fast hands paragraphs to the careful model when it is installed. On the bench, qwen3-0.6b
+        // reworded every long agent prompt, so the guard fired and rules shipped; 1.7b reworded none.
+        // After 15+ s of speech the swap and the slower generation cost less than a bad cleanup.
+        if settings.cleanup == .fast, words >= Self.carefulWords,
+           let careful = await firstModel(at: endpoint, for: .accurate), careful != model {
+            logLine("cleanup: \(words) words, using \(careful)")
+            return await carefulPass(endpoint: endpoint, model: careful, trimmed: trimmed, context: context,
+                                     lowTouch: lowTouch, words: words, corrections: corrections)
+        }
+
         switch await attempt(endpoint: endpoint, model: model, trimmed: trimmed,
                              context: context, lowTouch: lowTouch, deadline: deadline) {
         case .ok(let text):
@@ -110,26 +120,8 @@ actor LLMCleaner {
                 return (rules, "rules")
             }
             logLine("cleanup escalating to \(careful)")
-            // Careful budget plus a cold-load allowance: LocalEngine holds one resident model, so
-            // escalating swaps it out and pays that model's load plus a full prefill.
-            let outcome = await attempt(endpoint: endpoint, model: careful, trimmed: trimmed,
-                                        context: context, lowTouch: lowTouch,
-                                        deadline: Self.deadlineMs(words: words, careful: true) + 6000)
-            // Re-warm: the escalation just swapped the fast model out, and without this the next
-            // ordinary dictation pays the reload and misses its deadline.
-            Task { await self.warmUp() }
-            switch outcome {
-            case .ok(let text):
-                logLine("escalation cleaned it")
-                return (text, endpoint.name)
-            case .rejected:
-                logLine("escalation rejected too; using rules")
-            case .deadline:
-                logLine("escalation exceeded its deadline; using rules")
-            case .failed(let error):
-                logLine("escalation failed (\(error)); using rules")
-            }
-            return (rules, "rules")
+            return await carefulPass(endpoint: endpoint, model: careful, trimmed: trimmed, context: context,
+                                     lowTouch: lowTouch, words: words, corrections: corrections)
         }
     }
 
@@ -183,6 +175,37 @@ actor LLMCleaner {
         return messages
     }
 
+    // One careful-model attempt; rules ship if it fails.
+    private func carefulPass(endpoint: Endpoint, model: String, trimmed: String, context: AppContext,
+                             lowTouch: Bool, words: Int, corrections: Bool) async -> (text: String, provider: String) {
+        // Careful budget plus a cold-load allowance: LocalEngine holds one resident model, so the
+        // careful model swaps the fast one out and pays its load plus a full prefill.
+        let outcome = await attempt(endpoint: endpoint, model: model, trimmed: trimmed,
+                                    context: context, lowTouch: lowTouch,
+                                    deadline: Self.deadlineMs(words: words, careful: true) + 6000)
+        // Re-warm: without this the next ordinary dictation pays the fast model's reload and misses
+        // its deadline.
+        Task { await self.warmUp() }
+        switch outcome {
+        case .ok(let text):
+            logLine("careful model cleaned it")
+            return (text, endpoint.name)
+        case .rejected:
+            logLine("careful model rejected too; using rules")
+        case .deadline:
+            logLine("careful model exceeded its deadline; using rules")
+        case .failed(let error):
+            logLine("careful model failed (\(error)); using rules")
+        }
+        return (Self.ruleClean(trimmed, corrections: corrections), "rules")
+    }
+
+    // At or above this many spoken words, Fast uses the careful model. 7% of 500 real dictations.
+    static let carefulWords = 40
+
+    // At or below this many spoken words the model is skipped; see the comment in `cleaned`.
+    static let verbatimWords = 8
+
     // Cleanup's share of the latency budget; missing it ships ruleClean, so the budget is a guarantee
     // rather than an average. It scales with the transcript because a flat one is wrong both ways:
     // on qwen3-0.6b twelve words clean in 0.20s and 240 words in 1.51s, so a flat 450ms sent every
@@ -191,10 +214,6 @@ actor LLMCleaner {
     // by 14-47ms each. Accurate carries the same headroom over a model several times the size
     // (qwen3-4b-2507 ~0.6s warm vs qwen3-0.6b ~0.2s), so both bases move together. The caps are
     // backstops for a pathological transcript, not tuned numbers.
-
-    // At or below this many spoken words the model is skipped; see the comment in `cleaned`.
-    static let verbatimWords = 8
-
     static func deadlineMs(words: Int, careful: Bool = false) -> UInt64 {
         careful
             ? min(6000, 2000 + 15 * UInt64(max(0, words)))
