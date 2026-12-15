@@ -210,7 +210,7 @@ public partial class LLMCleaner
         if (heard == fixedWord
             || Len(corrected) < 3 || Len(corrected) > 30
             || !WordLike(corrected) || !WordLike(misheard)
-            || EnglishWords.Contains(fixedWord)
+            || IsRealWord(fixedWord)
             // Four letters is where `EnglishWords` starts, so a shorter heard word is one the list
             // has no opinion about — and an opinion is the whole basis for learning here.
             || Len(heard) < 4 || EnglishWords.Contains(heard))
@@ -237,9 +237,14 @@ public partial class LLMCleaner
             || !SoundsAlike(string.Concat(heard).ToLowerInvariant(), string.Concat(fixedWords).ToLowerInvariant()))
             return [];
         var heardWords = heard.Select(w => w.ToLowerInvariant()).ToHashSet();
-        return fixedWords.Where(w => Len(w) >= 3 && !EnglishWords.Contains(w.ToLowerInvariant())
+        return fixedWords.Where(w => Len(w) >= 3 && !IsRealWord(w.ToLowerInvariant())
                                      && !heardWords.Contains(w.ToLowerInvariant())).ToList();
     }
+
+    // `EnglishWords` starts at four letters, so on its own it let "use" and "the" through: a fix of
+    // "usually in physical" to "use the Infisical" taught all three. The lowercase list covers the
+    // short words.
+    static bool IsRealWord(string word) => EnglishWords.Contains(word) || CaretJoin.IsEnglish(word);
 
     // Keeps only the words that never put a word into one of `dictations` that was not already there,
     // recasing included: those are text the user kept, so a word that changes one will do the same

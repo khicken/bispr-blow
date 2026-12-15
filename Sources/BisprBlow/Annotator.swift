@@ -150,8 +150,9 @@ final class Annotator {
         guard kept.count > cap else { return kept }
         let interest = Array((kept.filter { $0.kind == .click } + kept.filter { $0.kind == .hover }).prefix(cap))
         let ticks = kept.filter { $0.kind == .tick }, room = cap - interest.count
-        let spread = room <= 0 || ticks.isEmpty ? [] : room == 1 ? [ticks[0]]
-            : (0..<min(room, ticks.count)).map { ticks[$0 * (ticks.count - 1) / max(1, min(room, ticks.count) - 1)] }
+        let count = min(room, ticks.count), step = max(1, count - 1)
+        let spread: [Frame] = room <= 0 || ticks.isEmpty ? [] : room == 1 ? [ticks[0]]
+            : (0..<count).map { (i: Int) -> Frame in ticks[i * (ticks.count - 1) / step] }
         return (interest + spread).sorted { $0.t < $1.t }
     }
 

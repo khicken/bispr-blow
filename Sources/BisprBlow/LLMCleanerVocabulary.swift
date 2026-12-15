@@ -158,7 +158,7 @@ extension LLMCleaner {
               corrected.count >= 3, corrected.count <= 30,
               corrected.allSatisfy({ $0.isLetter || $0 == "'" || $0 == "-" }),
               misheard.allSatisfy({ $0.isLetter || $0 == "'" || $0 == "-" }),
-              !englishWords.contains(fixed),
+              !isRealWord(fixed),
               // Four letters is where `englishWords` starts, so a shorter heard word is one the list
               // has no opinion about — and an opinion is the whole basis for learning here.
               heard.count >= 4, !englishWords.contains(heard)
@@ -187,8 +187,15 @@ extension LLMCleaner {
         else { return [] }
         let heardWords = Set(heard.map { $0.lowercased() })
         return fixed.filter {
-            $0.count >= 3 && !englishWords.contains($0.lowercased()) && !heardWords.contains($0.lowercased())
+            $0.count >= 3 && !isRealWord($0.lowercased()) && !heardWords.contains($0.lowercased())
         }
+    }
+
+    // `englishWords` starts at four letters, so on its own it let "use" and "the" through: a fix of
+    // "usually in physical" to "use the Infisical" taught all three. The lowercase list covers the
+    // short words.
+    private static func isRealWord(_ word: String) -> Bool {
+        englishWords.contains(word) || CaretJoin.isEnglish(word)
     }
 
     // Keeps only the words that never put a word into one of `dictations` that was not already there,

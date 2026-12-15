@@ -177,6 +177,10 @@ extension SelfCheck {
         let joined = fix("we use live kit here", "we use LiveKit here")
         precondition(joined?.misheard == "live kit" && joined?.corrected == "LiveKit")
         precondition(joined.map(LLMCleaner.learnedWords(from:)) == ["LiveKit"])
+        // Short real words in the fix are not new words.
+        let shortWords = fix("we usually in physical CLI", "we use the Infisical CLI")
+        precondition(shortWords?.misheard == "usually in physical" && shortWords?.corrected == "use the Infisical")
+        precondition(shortWords.map(LLMCleaner.learnedWords(from:)) == ["Infisical"])
         // A stretch that grew into other words is the user rewriting, and teaches nothing.
         let rewrite = fix("send it to finance", "send it to the accountants")
         precondition(rewrite.map(LLMCleaner.learnedWords(from:)) == [])
