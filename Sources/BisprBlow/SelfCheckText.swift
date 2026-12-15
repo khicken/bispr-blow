@@ -181,6 +181,11 @@ extension SelfCheck {
         let shortWords = fix("we usually in physical CLI", "we use the Infisical CLI")
         precondition(shortWords?.misheard == "usually in physical" && shortWords?.corrected == "use the Infisical")
         precondition(shortWords.map(LLMCleaner.learnedWords(from:)) == ["Infisical"])
+        // web2 lists "manage" but not "managing": the inflection still counts as English, so the
+        // recognizer's dictionary pass may not turn it into "staging".
+        precondition(LLMCleaner.isEnglishWord("managing") && LLMCleaner.isEnglishWord("running"))
+        precondition(!LLMCleaner.isEnglishWord("infisical") && !LLMCleaner.isEnglishWord("devy"))
+        precondition(!Parakeet.isMishear("managing", of: "staging"))
         // A stretch that grew into other words is the user rewriting, and teaches nothing.
         let rewrite = fix("send it to finance", "send it to the accountants")
         precondition(rewrite.map(LLMCleaner.learnedWords(from:)) == [])

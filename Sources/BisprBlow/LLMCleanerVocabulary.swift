@@ -19,6 +19,29 @@ extension LLMCleaner {
             .map { $0.lowercased() })
     }()
 
+    // The word list is web2, which has "manage" but not "managing" or "managed". So a word is also
+    // English when a suffix comes off to a listed word. Without this, the recognizer's dictionary
+    // pass took "managing" for a mishear of "staging". The lowercase list adds the words under four
+    // letters, so a fix to "use the Infisical" does not teach "use" and "the". Takes a lowercased word.
+    // Not contractions: the recognizer guard needs "we're cell" → Vercel to pass. Learning adds them.
+    static func isEnglishWord(_ word: String) -> Bool {
+        let listed = { (w: String) in englishWords.contains(w) || CaretJoin.lowercaseWords.contains(w) }
+        if listed(word) { return true }
+        for (suffix, ends) in inflections where word.hasSuffix(suffix) {
+            let base = String(word.dropLast(suffix.count))
+            guard base.count >= 2 else { continue }
+            if ends.contains(where: { listed(base + $0) }) { return true }
+            // "running" → "run", "planned" → "plan".
+            if base.count >= 3, let last = base.last, base.dropLast().last == last, listed(String(base.dropLast())) { return true }
+        }
+        return false
+    }
+
+    private static let inflections: [(String, [String])] = [
+        ("ing", ["", "e"]), ("ed", ["", "e"]), ("ied", ["y"]), ("ies", ["y"]), ("es", [""]), ("s", [""]),
+        ("'s", [""]), ("ers", ["", "e"]), ("er", ["", "e"]), ("ly", [""]),
+    ]
+
     // Deterministic dictionary respelling, after the model, because at 0.6B-1.7B the model does not
     // do it ("Robin Devy" shipped uncorrected with both names in the prompt) and the rules path
     // has no model at all. Tiered, because a wrong swap corrupts the user's words:
@@ -77,7 +100,7 @@ extension LLMCleaner {
         // "linter" ate liner/linger/linker, "Claude" ate clause.
         // Being real English is the discriminator, not being long: "Devy" → "Devi" is four letters
         // and is exactly what the dictionary is for.
-            if w.count >= 4, !englishWords.contains(w),
+            if w.count >= 4, !isEnglishWord(w),
                levenshtein(w, t) <= (max(w.count, t.count) >= 8 ? 2 : 1) { return .near }
             return .none
         }
@@ -158,10 +181,10 @@ extension LLMCleaner {
               corrected.count >= 3, corrected.count <= 30,
               corrected.allSatisfy({ $0.isLetter || $0 == "'" || $0 == "-" }),
               misheard.allSatisfy({ $0.isLetter || $0 == "'" || $0 == "-" }),
-              !isRealWord(fixed),
+              !isEnglishWord(fixed), !CaretJoin.isEnglish(fixed),
               // Four letters is where `englishWords` starts, so a shorter heard word is one the list
               // has no opinion about — and an opinion is the whole basis for learning here.
-              heard.count >= 4, !englishWords.contains(heard)
+              heard.count >= 4, !isEnglishWord(heard)
         else { return false }
         return soundsAlike(heard, fixed)
     }
@@ -187,15 +210,8 @@ extension LLMCleaner {
         else { return [] }
         let heardWords = Set(heard.map { $0.lowercased() })
         return fixed.filter {
-            $0.count >= 3 && !isRealWord($0.lowercased()) && !heardWords.contains($0.lowercased())
+            $0.count >= 3 && !isEnglishWord($0.lowercased()) && !CaretJoin.isEnglish($0.lowercased()) && !heardWords.contains($0.lowercased())
         }
-    }
-
-    // `englishWords` starts at four letters, so on its own it let "use" and "the" through: a fix of
-    // "usually in physical" to "use the Infisical" taught all three. The lowercase list covers the
-    // short words.
-    private static func isRealWord(_ word: String) -> Bool {
-        englishWords.contains(word) || CaretJoin.isEnglish(word)
     }
 
     // Keeps only the words that never put a word into one of `dictations` that was not already there,

@@ -292,7 +292,7 @@ actor Parakeet {
             let stems = [bare, bare.hasSuffix("'s") ? String(bare.dropLast(2)) : bare,
                          bare.hasSuffix("s") ? String(bare.dropLast()) : bare,
                          bare.hasSuffix("es") ? String(bare.dropLast(2)) : bare]
-            return stems.contains { $0.count < 4 || LLMCleaner.englishWords.contains($0) }
+            return stems.contains { $0.count < 4 || LLMCleaner.isEnglishWord($0) }
         }
     }
 

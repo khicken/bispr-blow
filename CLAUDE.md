@@ -697,7 +697,8 @@ decides on acoustics alone, so a term that sounds like a common word takes it. U
 user's clips: "code" → Xcode, "model" → Modal, "error" → Terraform, "Write" → Vite, "strip" →
 Stripe, "Thing" → staging, "Claude and" → Claude Code. The user reported the first two in daily
 use. Same doctrine and same word list as `applyVocabulary`: if every heard word is real English,
-the replacement is refused, unless it is a `mishears` alias or the term with its spaces removed.
+the replacement is refused, unless it is a `mishears` alias or the term with its spaces removed. "Real English" includes inflections (`LLMCleaner.isEnglishWord`): web2 lists "manage" but not
+"managing", so until 2026-12-15 the rescorer turned the user's "managing" into the term "staging".
 It costs six correct fixes on the clips, each a real word heard for a term: entry → Sentry,
 Cloud → Claude, Christian → Krishin (twice), "works tree" → worktree, CSH → zsh. Term recall
 drops 88% → 82%, WER 10.1% → 10.3%. That trade is deliberate: a missed fix leaves a word that was

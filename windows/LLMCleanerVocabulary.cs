@@ -32,6 +32,32 @@ public partial class LLMCleaner
         }
     });
 
+    // The word list is web2, which has "manage" but not "managing" or "managed". So a word is also
+    // English when a suffix comes off to a listed word. The lowercase list adds the words under four
+    // letters, so a fix to "use the Infisical" does not teach "use" and "the". Takes a lowercased word.
+    // Not contractions: learning adds them, through CaretJoin.IsEnglish.
+    public static bool IsEnglishWord(string word)
+    {
+        bool Listed(string w) => EnglishWords.Contains(w) || CaretJoin.LowercaseWords.Contains(w);
+        if (Listed(word)) return true;
+        foreach (var (suffix, ends) in Inflections)
+        {
+            if (!word.EndsWith(suffix, StringComparison.Ordinal)) continue;
+            var stem = word[..^suffix.Length];
+            if (stem.Length < 2) continue;
+            if (ends.Any(e => Listed(stem + e))) return true;
+            // "running" → "run", "planned" → "plan".
+            if (stem.Length >= 3 && stem[^1] == stem[^2] && Listed(stem[..^1])) return true;
+        }
+        return false;
+    }
+
+    static readonly (string Suffix, string[] Ends)[] Inflections =
+    [
+        ("ing", ["", "e"]), ("ed", ["", "e"]), ("ied", ["y"]), ("ies", ["y"]), ("es", [""]), ("s", [""]),
+        ("'s", [""]), ("ers", ["", "e"]), ("er", ["", "e"]), ("ly", [""]),
+    ];
+
     // Deterministic dictionary respelling, after the model, because at 0.6B-1.7B the model does not
     // do it ("Robin Devy" shipped uncorrected with both names in the prompt) and the rules path
     // has no model at all. Tiered, because a wrong swap corrupts the user's words:
@@ -100,7 +126,7 @@ public partial class LLMCleaner
             // "linter" ate liner/linger/linker, "Claude" ate clause.
             // Being real English is the discriminator, not being long: "Devy" → "Devi" is four letters
             // and is exactly what the dictionary is for.
-            if (Len(w) >= 4 && !EnglishWords.Contains(w)
+            if (Len(w) >= 4 && !IsEnglishWord(w)
                 && Levenshtein(w, t) <= (Math.Max(Len(w), Len(t)) >= 8 ? 2 : 1)) return Tier.Near;
             return Tier.None;
         }
@@ -210,10 +236,10 @@ public partial class LLMCleaner
         if (heard == fixedWord
             || Len(corrected) < 3 || Len(corrected) > 30
             || !WordLike(corrected) || !WordLike(misheard)
-            || IsRealWord(fixedWord)
+            || IsEnglishWord(fixedWord) || CaretJoin.IsEnglish(fixedWord)
             // Four letters is where `EnglishWords` starts, so a shorter heard word is one the list
             // has no opinion about — and an opinion is the whole basis for learning here.
-            || Len(heard) < 4 || EnglishWords.Contains(heard))
+            || Len(heard) < 4 || IsEnglishWord(heard))
             return false;
         return SoundsAlike(heard, fixedWord);
     }
@@ -237,14 +263,9 @@ public partial class LLMCleaner
             || !SoundsAlike(string.Concat(heard).ToLowerInvariant(), string.Concat(fixedWords).ToLowerInvariant()))
             return [];
         var heardWords = heard.Select(w => w.ToLowerInvariant()).ToHashSet();
-        return fixedWords.Where(w => Len(w) >= 3 && !IsRealWord(w.ToLowerInvariant())
+        return fixedWords.Where(w => Len(w) >= 3 && !IsEnglishWord(w.ToLowerInvariant()) && !CaretJoin.IsEnglish(w.ToLowerInvariant())
                                      && !heardWords.Contains(w.ToLowerInvariant())).ToList();
     }
-
-    // `EnglishWords` starts at four letters, so on its own it let "use" and "the" through: a fix of
-    // "usually in physical" to "use the Infisical" taught all three. The lowercase list covers the
-    // short words.
-    static bool IsRealWord(string word) => EnglishWords.Contains(word) || CaretJoin.IsEnglish(word);
 
     // Keeps only the words that never put a word into one of `dictations` that was not already there,
     // recasing included: those are text the user kept, so a word that changes one will do the same
