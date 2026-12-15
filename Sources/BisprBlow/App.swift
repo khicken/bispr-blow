@@ -392,6 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: DictationController!
     private var pill: RecordingPillController!
     private var toast: ToastController!
+    private var meetingCard: MeetingCardController!
     private var dashboard: DashboardWindowController!
     private var statusItem: NSStatusItem!
     private var tooltipUpdates: AnyCancellable?
@@ -417,6 +418,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.dashboard.show(section)
         }
         toast = ToastController(controller: controller, model: pill.model)
+        meetingCard = MeetingCardController(controller: controller)
+        if CommandLine.arguments.contains("--meeting-card-demo") { controller.meetingOffer = true }
 
         setupMenuBar()
         setupQuitShortcut()

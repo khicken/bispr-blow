@@ -126,6 +126,22 @@ final class DictationController: ObservableObject {
     private var meetingGone = 0
     private var notesInMeeting = false
     private var meetingTimer: Timer?
+    // Drives the "Meeting detected" card; it clears itself after 20s, on a click, or when the call ends.
+    @Published var meetingOffer = false
+    private var offerExpiry: DispatchWorkItem?
+
+    private func offerNotes() {
+        meetingOffer = true
+        offerExpiry?.cancel()
+        let expiry = DispatchWorkItem { [weak self] in self?.meetingOffer = false }
+        offerExpiry = expiry
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: expiry)
+    }
+
+    func startNotesFromOffer() {
+        meetingOffer = false
+        toggleNotes {}
+    }
 
     // Offers notes when a meeting starts and ends them when it does. ~45s of no mic use counts as
     // leaving, so muting in a browser call does not cut the notes short.
@@ -133,18 +149,21 @@ final class DictationController: ObservableObject {
         meetingTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                if MeetingDetector.active() != nil {
+                if let app = MeetingDetector.active() {
                     self.meetingGone = 0
+                    // Notes started by hand mid-call still end with the call.
+                    if self.takingNotes { self.notesInMeeting = true }
                     if self.meetingApp == nil {
-                        self.meetingApp = MeetingDetector.active()
-                        if !self.takingNotes {
-                            self.showNotice("Meeting detected", for: 20, action: ("Take notes", { [weak self] in self?.toggleNotes {} }))
-                        }
+                        self.meetingApp = app
+                        logLine("meeting detected: \(app)")
+                        if !self.takingNotes { self.offerNotes() }
                     }
                 } else if self.meetingApp != nil {
                     self.meetingGone += 1
                     guard self.meetingGone >= 15 else { return }
                     self.meetingApp = nil
+                    self.meetingOffer = false
+                    logLine("meeting ended, notes running \(self.takingNotes), in meeting \(self.notesInMeeting)")
                     if self.takingNotes, self.notesInMeeting { self.toggleNotes {}; self.showNotice("Meeting ended, notes saved") }
                 }
             }
