@@ -126,7 +126,7 @@ final class DictationController: ObservableObject {
     private var meetingGone = 0
     private var notesInMeeting = false
     private var meetingTimer: Timer?
-    // Drives the "Meeting detected" card; it clears itself after 20s, on a click, or when the call ends.
+    // Drives the "Meeting detected" card; it clears itself after 10s, on a click, or when the call ends.
     @Published var meetingOffer = false
     private var offerExpiry: DispatchWorkItem?
 
@@ -135,7 +135,7 @@ final class DictationController: ObservableObject {
         offerExpiry?.cancel()
         let expiry = DispatchWorkItem { [weak self] in self?.meetingOffer = false }
         offerExpiry = expiry
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: expiry)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: expiry)
     }
 
     func startNotesFromOffer() {

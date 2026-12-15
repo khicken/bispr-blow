@@ -2,15 +2,16 @@ import AppKit
 import Combine
 import SwiftUI
 
-// "Meeting detected" card: its own panel at the top right, slides in when a meeting app takes the mic.
-// Click-through while empty, so the transparent panel never blocks the app underneath.
+// "Meeting detected" card: its own panel, parked against the pill wherever the pill is, so it stands in
+// for the dock while it is up. Click-through while empty, so the transparent panel never blocks the app
+// underneath.
 final class MeetingCardController {
     private let panel: NSPanel
     private var observer: AnyCancellable?
 
     @MainActor
     init(controller: DictationController) {
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 120),
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 110),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .statusBar
         panel.isOpaque = false
@@ -32,10 +33,23 @@ final class MeetingCardController {
         panel.orderFrontRegardless()
     }
 
+    // The card is centred in the panel with 14pt of room for the close button on each side and 19pt
+    // above and below, so that margin is what the panel is shifted by to put the card against the pill.
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let frame = screen.visibleFrame
-        panel.setFrame(NSRect(x: frame.maxX - 408, y: frame.maxY - 128, width: 400, height: 120), display: true)
+        let frame = RecordingPillController.layoutFrame(screen)
+        let anchor = RecordingPillController.Anchor(rawValue: UserDefaults.standard.string(forKey: "pillAnchor") ?? "") ?? .bottomCentre
+        let pillSize = PillView.size(for: .idle, anchor: anchor)
+        let pill = NSRect(origin: anchor.origin(size: pillSize, in: frame), size: pillSize)
+        let size = panel.frame.size
+        let spot: NSPoint = switch anchor {
+        case .bottomCentre: NSPoint(x: pill.midX - size.width / 2, y: pill.maxY + 4 - 19)
+        case .leftCentre: NSPoint(x: pill.maxX + 4 - 14, y: pill.midY - size.height / 2)
+        case .rightCentre: NSPoint(x: pill.minX - 4 + 14 - size.width, y: pill.midY - size.height / 2)
+        }
+        panel.setFrame(NSRect(x: min(max(spot.x, frame.minX), frame.maxX - size.width),
+                              y: min(max(spot.y, frame.minY), frame.maxY - size.height),
+                              width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
     }
 }
@@ -45,13 +59,13 @@ private struct MeetingCardView: View {
     private static let cream = Color(red: 0.99, green: 0.99, blue: 0.9)
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack {
             if controller.meetingOffer {
                 card
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.bjSoft, value: controller.meetingOffer)
     }
 
@@ -99,6 +113,5 @@ private struct MeetingCardView: View {
             .handCursor()
             .offset(x: -9, y: -9)
         }
-        .padding(.top, 12).padding(.leading, 14)
     }
 }
