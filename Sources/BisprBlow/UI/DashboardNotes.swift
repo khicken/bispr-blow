@@ -107,9 +107,6 @@ private struct TranscriptView: View {
                     Text(note.date.formatted(.dateTime.month(.abbreviated).day()))
                         .font(.bj(12)).foregroundStyle(Theme.inkTertiary)
                 }
-                Text("Transcript").font(.bj(13, weight: .semibold)).foregroundStyle(Theme.ink)
-                    .padding(.bottom, 4)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink).frame(height: 2) }
                 HStack(spacing: 8) {
                     Image(systemName: "clock").font(.bj(12))
                     Text("\(note.speakers) \(note.speakers == 1 ? "SPEAKER" : "SPEAKERS") · \(note.duration)")
