@@ -1,0 +1,25 @@
+Sources/BisprBlow/DictationController.swift
+  s_b2f1612cc07c45::t_b9bb327d9ed14e 53,275
+Sources/BisprBlow/ScreenElements.swift
+  s_b2f1612cc07c45::t_7754920c790818 52
+Sources/BisprBlow/Shortcut.swift
+  s_b2f1612cc07c45::t_13153844b804db 159
+Sources/BisprBlow/ShortcutMonitor.swift
+  s_b2f1612cc07c45::t_12b52c567fe539 339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3675147d03a4c3a533ba9fec34ea2d50876c7a84",
+  "prompts": {},
+  "sessions": {
+    "s_b2f1612cc07c45": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b69adb1f-3440-48e4-bb5b-3b214a31eaaf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Lorenzo Taylor <lmtaylor9@dons.usfca.edu>"
+    }
+  }
+}
