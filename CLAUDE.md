@@ -704,7 +704,7 @@ Cloud → Claude, Christian → Krishin (twice), "works tree" → worktree, CSH 
 drops 88% → 82%, WER 10.1% → 10.3%. That trade is deliberate: a missed fix leaves a word that was
 already wrong, a false one breaks a word that was right.
 
-**Heard-as is how the user wins those back, and it is offered, never learned silently.** A word in
+**Heard-as is how the user wins those back, and it is offered, never learned silently.** Kaleb chose on 2026-12-15 to keep the offer for real-word terms such as "staging": automatic adding skips English words, and the offer stays. A word in
 `heardAs` is an alias, so it passes the English guard for that one term: "Christian" listed under
 Krishin brought both clips back (term recall 82% → 85%, WER 10.3% → 9.9%). When the user corrects
 inserted text to a term already in the dictionary, the pill asks "Hear X as Y next time?" with a
