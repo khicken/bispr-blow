@@ -46,8 +46,11 @@ actor LLMCleaner {
     // Returns (cleaned text, provider). Never throws — falls back to rules. Casing is applied out
     // here because all six exits of `cleaned` end at the cursor.
     func clean(_ raw: String, context: AppContext) async -> (text: String, provider: String) {
-        let result = await cleaned(raw, context: context)
-        var text = Self.bulleted(Self.numberedList(Self.spokenPunctuation(Self.applyVocabulary(result.text, vocabulary: settings.vocabulary))))
+        let result = await cleaned(Self.spokenQuotes(raw), context: context)
+        var text = Self.numberedList(Self.spokenPunctuation(Self.applyVocabulary(result.text, vocabulary: settings.vocabulary)))
+        // The model decides lists itself, so the rule only sees text the model did not write.
+        if result.provider == "rules" { text = Self.bulleted(text) }
+        if context.category != .coding { text = Self.bulletMarks(text) }
         if let style = StyleContext(context).map({ settings.styles[$0] ?? $0.defaultStyle }) {
             text = style.apply(text, vocabulary: settings.vocabulary)
         }

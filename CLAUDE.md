@@ -589,6 +589,25 @@ prose. Measured over this machine's 500 BisprBlow dictations plus 1573 Wispr Flo
 formatted): 3 conversions, all wanted, and no false positive. Most of what Wispr Flow turns into a list
 has no spoken numbers at all ("another one would be..."), and no deterministic pass can find that.
 
+**The model decides bullet lists, with one list demo per category** (Kaleb asked on 2026-12-16 for
+the model to judge lists and for real bullets). At this size the model copies only a demo of its own
+category: with one `(general)` list demo, qwen3-1.7b made no list in Notes or Mail (writing) or Slack
+(chat). With one demo each for writing, chat and general it scored 18 of 19 cases, and no prose case
+became a list. The 0.6b makes almost no lists, but it does not invent them either. Fast already sends
+40 words and up to the 1.7b. The model writes "- ", and `bulletMarks` changes it to "•" outside the
+coding path. The old 80-word `bulleted` rule now runs only on text the model did not write, and it needs
+listing words ("also", "another", "finally"...). On length alone it bulleted 5 of 31 replayed real
+dictations, and all 5 were questions or reasoning. Test prompt changes with mlx-lm and
+`enable_thinking=False`, because the app renders with that flag. Without it the same prompt gives
+different output.
+
+**Quotes: spoken markers are a pre-pass, implied quotes are the model's job.** `spokenQuotes` changes
+"quote X unquote" (or end quote, close quote) to `"X"` before the model runs. It needs a closing
+word and does not let the quoted text hold another "quote", so the noun ("a quote for the roof") stays
+as it is. The prompt asks for quote marks around what someone said or wrote, an error message or a
+label. On 31 replayed real dictations it added quote marks in 6, and 5 of them were right. `sanitize`
+strips wrapping quotes only when there is no other quote mark inside.
+
 **A sentence the model dropped whole is a rejection** (`dropsSentence`). Replayed over 233 real model
 cleanups, about a third lost at least one non-filler word, and 7 lost an entire sentence while every
 other guard passed, because they judge the dictation as one bag of words and are floored at 12 content

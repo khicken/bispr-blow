@@ -211,6 +211,7 @@ enum SelfCheck {
         checkDisfluencyRules()
         checkSpokenPunctuation()
         checkBullets()
+        checkSpokenQuotes()
         // Given both spellings, Parakeet's rescorer writes the spaced one. Unrelated phrases stay.
         precondition(Parakeet.boostable(["Bispr Blow", "BisprBlow", "Claude Code", "Claude"])
             == ["BisprBlow", "Claude Code", "Claude"])

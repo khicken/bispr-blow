@@ -246,14 +246,56 @@ extension SelfCheck {
     static func checkBullets() {
         let b = LLMCleaner.bulleted
         let points = "We should not do multi-select at all. We've already removed that, which is good. "
-            + "The version history is messed up, so we need to fix that. Basically it should just have the version "
-            + "name with the current one as a little subtitle on it. Yeah, we should update bulk edit as well and make "
-            + "it faster for everyone. And default persona name should be updated to a name that does not sound like "
-            + "a person's name. Org switch I already fixed that in a separate chat earlier today with the team."
+            + "Also, the version history is messed up, so we need to fix that. Basically it should just have the version "
+            + "name with the current one as a little subtitle on it. Next, we should update bulk edit as well and make "
+            + "it faster for everyone. And another thing, the default persona name should be updated to a name that does not sound like "
+            + "a person's name. Finally, org switch I already fixed that in a separate chat earlier today with the team."
         let out = b(points).components(separatedBy: "\n")
         precondition(out.count == 6 && out.allSatisfy { $0.hasPrefix("- ") }, "one bullet per point: \(out)")
-        precondition(out[2].contains("Basically") && out[4].hasPrefix("- And default"), "carry-ons join, a new \"and\" point does not: \(out)")
+        precondition(out[2].contains("Basically") && out[4].hasPrefix("- And another"), "carry-ons join, a new \"and\" point does not: \(out)")
         precondition(b("Short one. Two. Three.") == "Short one. Two. Three.", "short dictations stay prose")
+        // The same points with no listing words, and two real dictations of questions that the
+        // length-only rule bulleted. All stay prose.
+        let unmarked = points.replacingOccurrences(of: "Also, ", with: "").replacingOccurrences(of: "Next, ", with: "")
+            .replacingOccurrences(of: "Finally, ", with: "")
+        for prose in [unmarked,
+                      "I thought we were fully off the follow-up SMS feature. We were supposed to fully deprecate that. "
+                        + "We had a completed ticket on it. What happened? Because Mia, one of our customers, created a "
+                        + "simulation in the last week using follow-up SMS when it's not supposed to even be offered in a "
+                        + "product anymore. This was these customer journeys. So what happened? Do we not fully remove? "
+                        + "What happened? Are there other customers that continue to use follow-up SMS? Can you check that?",
+                      "Are our checks robust enough? Do we think we looked at a sample of 20 and looked at our memory to "
+                        + "see in the past three weeks when we were going in 10 different circles to check our data, "
+                        + "regenerate the data, run the training, and then the training didn't work because the data sucked "
+                        + "and then we looped that about 10 more times. Do we avoid any of those previously encountered "
+                        + "issues? You're gonna evaluate on a small sample first and then make sure that our checks are good "
+                        + "for that case. And if that's fine, then we can start training."] {
+            precondition(b(prose) == prose, "no listing words, no bullets: \(b(prose))")
+        }
+
+        let marks = LLMCleaner.bulletMarks
+        precondition(marks("For the offsite:\n- Book the venue.\n* Order lunch.") == "For the offsite:\n• Book the venue.\n• Order lunch.")
+        precondition(marks("Use --force - carefully.\n-1 is the default.") == "Use --force - carefully.\n-1 is the default.", "only a line-start mark")
+        let model = "For the offsite:\n- We need to book the venue by Friday.\n- Someone has to order lunch."
+        precondition(LLMCleaner.numberedList(model) == model, "a model list is not renumbered")
+        precondition(LLMCleaner.lowercaseSentenceStarts("Plan:\n• Book it.\n• Order lunch.", keeping: [])
+                     == "plan:\n• book it.\n• order lunch.", "a bullet item starts a sentence")
+    }
+
+    static func checkSpokenQuotes() {
+        let q = LLMCleaner.spokenQuotes
+        precondition(q("He said quote ship it unquote and left.") == "He said \"ship it\" and left.")
+        precondition(q("The button says, quote, Try again. End quote.") == "The button says, \"Try again\".")
+        precondition(q("Open quote hello close quote, she wrote.") == "\"hello\", she wrote.")
+        // No closing word, so nothing says where it ends.
+        precondition(q("I got a quote for the roof.") == "I got a quote for the roof.")
+        precondition(q("I got a quote for the roof and he said quote too high unquote.")
+                     == "I got a quote for the roof and he said \"too high\".")
+        precondition(q("He's a quote unquote expert and she said quote no unquote.")
+                     == "He's a quote unquote expert and she said \"no\".")
+        precondition(LLMCleaner.sanitize("\"Connection refused\" is what it says, then \"Try again\"", fallback: "")
+                     == "\"Connection refused\" is what it says, then \"Try again\"", "keep quotes that belong to the text")
+        precondition(LLMCleaner.sanitize("\"Ship it today.\"", fallback: "") == "Ship it today.", "strip a wrapper")
     }
 
     static func checkSpokenPunctuation() {

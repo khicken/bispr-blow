@@ -214,7 +214,8 @@ extension LLMCleaner {
 
     // A long dictation listing several points becomes one bullet per point. A sentence that carries
     // on the last one (starts with "so", "that", "basically"... or is under five words) joins its bullet.
-    // ponytail: sentence-start heuristic; a model pass if points start mid-sentence too often.
+    // Two points after the first must open with a listing word: on length alone it bulleted every long
+    // paragraph of questions or reasoning, which was 2 of 2 times it fired on Kaleb's history.
     static func bulleted(_ text: String) -> String {
         guard !text.contains("\n"), text.split(separator: " ").count >= 80 else { return text }
         let carryOn: Set<String> = ["so", "basically", "again", "like", "this", "that", "it", "which",
@@ -230,7 +231,19 @@ extension LLMCleaner {
                 points.append(sentence)
             }
         }
-        return points.count >= 4 ? points.map { "- " + $0 }.joined(separator: "\n") : text
+        let cued = points.dropFirst().filter {
+            listOpener.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+        }
+        return points.count >= 4 && cued.count >= 2 ? points.map { "- " + $0 }.joined(separator: "\n") : text
+    }
+
+    private static let listOpener = try! NSRegularExpression(pattern: "(?i)^(?:and )?(?:also|another|next|"
+        + "finally|lastly|additionally|second(?:ly)?|third(?:ly)?|one more|the other thing|the last thing)\\b")
+
+    // Line-start list marks become real bullets. The model writes "- ", and outside code a bullet reads
+    // as a list in any app, where "- " needs Markdown.
+    static func bulletMarks(_ text: String) -> String {
+        text.replacingOccurrences(of: "(?m)^[-*] (?=\\S)", with: "• ", options: .regularExpression)
     }
 
     // "One, X, two, Y, and three, Z" becomes a numbered list, one item per line. Why each condition
