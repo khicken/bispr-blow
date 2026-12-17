@@ -291,11 +291,13 @@ line on Home. Its button now opens the Sparkle window.
 the login Keychain and backed up in `~/.bisprblow-signing/sparkle_ed25519_private.key`, beside the
 Developer ID key. Never regenerate it: installed apps accept only feeds that this key signs.
 
-**Versions: a bug fix adds a digit to the last component, it does not bump it.** After v0.2.4, a fix
-release is v0.2.41, then v0.2.42. A feature release is v0.3. `UpdateChecker.isNewer` compares each
-component as a number, so 41 is newer than 4. The landing page download button
-(`khicken/website`, `src/app/bisprblow/page.tsx`) shows the version as text. Change it with each
-release.
+**Versions: a bug fix adds 1 to the last number, and a feature release adds 1 to the middle one**
+(Kaleb, 2026-12-17). After v0.3, the fixes are v0.3.1, v0.3.2 and so on, and the next feature
+release is v0.4. `UpdateChecker.isNewer` compares each part as a whole number, like every other
+tool. The old rule added a digit for a fix (v0.2.59 → v0.2.591). It made 0.2.7 older than 0.2.591,
+so no 0.2 release below 0.2.592 was possible, and it forced v0.3. Do not go back to it. The website
+version is `BISPRBLOW_VERSION` in `khicken/website`, `src/app/site.ts`. The download links use it
+as the tag, so push it only after the release has its files.
 
 **Releases run in GitHub Actions on a pushed `v*` tag; see RELEASING.md.** `release.yml` builds,
 signs, notarizes, staples, then publishes `BisprBlow.dmg` and `appcast.xml`. It needs six repo
