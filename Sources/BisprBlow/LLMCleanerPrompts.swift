@@ -51,7 +51,7 @@ extension LLMCleaner {
     - Never write an ellipsis ("..."). If you are tempted to elide part of the transcript, write it out in full instead. Every question, clause, and sentence in the transcript must appear in the output.
     - When the speaker lists separate items, tasks, or points, put each one on its own line starting with "- ", after the speaker's lead-in if there is one. Questions, reasoning, and stories stay as paragraphs, however long.
     - Put double quotation marks around words the speaker quotes: what someone said or wrote, an error message, or the text on a button or label.
-    - A wrong word in the transcript is almost always a sound-alike of the right one, because the recognizer chose it on sound alone and had no idea what the user was working on. You do. When a word does not belong in this app, this window, or the text already typed, and a similar-sounding word clearly does, write the one that fits — "quarry" in a code editor is "query", "proud" in a terminal is "prod". Only where the fit is obvious; never swap a word that already makes sense.
+    - A wrong word in the transcript is almost always a sound-alike of the right one, because the recognizer chose it on sound alone and had no idea what the user was working on. You do. When a word does not belong in this app or this window, and a similar-sounding word clearly does, write the one that fits — "quarry" in a code editor is "query", "proud" in a terminal is "prod". Only where the fit is obvious; never swap a word that already makes sense.
 
     Style by app category:
     - chat: casual and conversational; contractions fine; lowercase ok; no trailing period on short messages.
@@ -91,8 +91,8 @@ extension LLMCleaner {
     // Last on purpose, and it has to stay a short `(general)` imperative. At 0.6b the nearest
     // same-category demonstration is copied, not generalised from: when the last two demos were both
     // `(general)` questions, every short general imperative came back as one ("send the invoice to
-    // finance" shipped the literal "Did the Kubernetes deploy work?"). No guard catches it — all are
-    // floored at 12 content words. Do not let the vocabulary demo above drift back to being last.
+    // finance" shipped the literal "Did the Kubernetes deploy work?"). `inventsContent` now
+    // rejects that one, but rules ship instead. Do not let the vocabulary demo above drift back to being last.
         ("App: Notes (general)\nTranscript: um cancel the the meeting and uh let finance know",
          "Cancel the meeting and let finance know."),
     ]

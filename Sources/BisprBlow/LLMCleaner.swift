@@ -88,14 +88,9 @@ actor LLMCleaner {
         let words = trimmed.split(whereSeparator: \.isWhitespace).count
         let deadline = Self.deadlineMs(words: words, careful: settings.cleanup == .accurate)
 
-        // Fast hands paragraphs to the careful model when it is installed. On the bench, qwen3-0.6b
-        // reworded every long agent prompt, so the guard fired and rules shipped; 1.7b reworded none.
-        // After 15+ s of speech the swap and the slower generation cost less than a bad cleanup.
-        if settings.cleanup == .fast, words >= Self.carefulWords,
-           let careful = await firstModel(at: endpoint, for: .accurate), careful != model {
-            logLine("cleanup: \(words) words, using \(careful)")
-            return await carefulPass(endpoint: endpoint, model: careful, trimmed: trimmed, context: context,
-                                     lowTouch: lowTouch, words: words, corrections: corrections)
+        if settings.cleanup == .fast, words >= Self.splitWords {
+            return (await inPieces(trimmed, endpoint: endpoint, model: model, context: context,
+                                   lowTouch: lowTouch, corrections: corrections), endpoint.name)
         }
 
         switch await attempt(endpoint: endpoint, model: model, trimmed: trimmed,
@@ -203,8 +198,53 @@ actor LLMCleaner {
         return (Self.ruleClean(trimmed, corrections: corrections), "rules")
     }
 
-    // At or above this many spoken words, Fast uses the careful model. 7% of 500 real dictations.
-    static let carefulWords = 40
+    // Fast cleans a long dictation a few sentences at a time on the model that is already loaded.
+    // Swapping in the careful model cost a median 4.0 s over 62 real dictations of 40 words and up.
+    private func inPieces(_ text: String, endpoint: Endpoint, model: String, context: AppContext,
+                          lowTouch: Bool, corrections: Bool) async -> String {
+        var out: [String] = []
+        var modelIsUp = true
+        for piece in Self.pieces(text) {
+            let words = piece.split(whereSeparator: \.isWhitespace).count
+            var result = Self.ruleClean(piece, corrections: corrections)
+            if modelIsUp, words > Self.verbatimWords {
+                switch await attempt(endpoint: endpoint, model: model, trimmed: piece, context: context,
+                                     lowTouch: lowTouch, deadline: Self.deadlineMs(words: words)) {
+                case .ok(let cleaned):
+                    // Stricter than the guards, because rules on one piece cost nothing: the small
+                    // model drops clauses that are too short for a ratio to see.
+                    if !Self.dropsAnyContent(cleaned, raw: result) { result = cleaned }
+                case .rejected: break
+                // The abandoned generation still holds the model, so the next piece would wait too.
+                case .deadline, .failed: modelIsUp = false
+                }
+            }
+            out.append(result)
+        }
+        // No model saw the whole text, so the list rule has to.
+        return Self.bulleted(out.joined(separator: " "))
+    }
+
+    // Whole sentences, grouped up to 30 words.
+    static func pieces(_ text: String) -> [String] {
+        var pieces: [String] = []
+        var count = 0
+        for sentence in text.replacingOccurrences(of: "(?<=[.!?])\\s+", with: "\n", options: .regularExpression)
+            .split(separator: "\n").map(String.init) {
+            let words = sentence.split(whereSeparator: \.isWhitespace).count
+            if let last = pieces.last, count + words <= 30 {
+                pieces[pieces.count - 1] = last + " " + sentence
+                count += words
+            } else {
+                pieces.append(sentence)
+                count = words
+            }
+        }
+        return pieces
+    }
+
+    // At or above this many spoken words, Fast cleans in pieces. 12% of 500 real dictations.
+    static let splitWords = 40
 
     // At or below this many spoken words the model is skipped; see the comment in `cleaned`.
     static let verbatimWords = 8

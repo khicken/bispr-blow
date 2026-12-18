@@ -325,6 +325,15 @@ enum SelfCheck {
             precondition(!LLMCleaner.dropsSentence(cleaned, raw: raw), "few-shot drops a sentence: \(cleaned)")
             precondition(!LLMCleaner.inventsContent(cleaned, raw: raw), "few-shot invents words: \(cleaned)")
         }
+        // Long dictations in Fast mode: whole sentences in order, nothing lost between pieces.
+        let long = "We want 10% traffic. " + String(repeating: "word ", count: 28) + "end. Is this true? It is v2.5 now."
+        precondition(LLMCleaner.pieces(long).joined(separator: " ") == long)
+        precondition(LLMCleaner.pieces(long).count == 3)
+        precondition(LLMCleaner.dropsAnyContent("Fix the header.", raw: "Fix the header and the collapsible."))
+        precondition(LLMCleaner.dropsAnyContent("Send the report to finance today.",
+                                                raw: "Send the report to finance today. And make sure we have all of them."))
+        precondition(!LLMCleaner.dropsAnyContent("Fix the header, and the collapsible.",
+                                                 raw: "fix the header and the collapsible"))
         // Verbatim from history: the model returned the text already in the field, twice in a row.
         let typed = "Okay, it's probably fine if you benched it on the same set, but it would help to also "
             + "train on the voice data"

@@ -92,9 +92,17 @@ extension LLMCleaner {
             }
     }
 
-    // Did the model write something else? The guards above look for lost words, and all but one need a
-    // long dictation, so a ten-word question that came back as a different sentence passed them all.
-    // Over 243 real cleanups the two that did this scored 0.57 and the next highest 0.26. Digits are
+    // For one piece of a long dictation. The length floor is for a dropped sentence made only of common
+    // words, such as "And make sure we have all of them."
+    static func dropsAnyContent(_ cleaned: String, raw: String) -> Bool {
+        if tokens(cleaned).count * 5 < tokens(raw).count * 4 { return true }
+        let out = tokens(cleaned).joined()
+        return contentWords(raw).contains { !out.contains($0) }
+    }
+
+    // Did the model write something else? The guards above look for lost words, so a ten-word question
+    // that came back as a different sentence passed them all. It catches a replacement, not an addition.
+    // Over 245 real cleanups the two that did this scored 0.57 and the next highest 0.26. Digits are
     // exempt because they render spoken numbers.
     static func inventsContent(_ cleaned: String, raw: String) -> Bool {
         let spoken = tokens(raw).joined()

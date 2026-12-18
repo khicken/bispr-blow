@@ -595,8 +595,8 @@ has no spoken numbers at all ("another one would be..."), and no deterministic p
 the model to judge lists and for real bullets). At this size the model copies only a demo of its own
 category: with one `(general)` list demo, qwen3-1.7b made no list in Notes or Mail (writing) or Slack
 (chat). With one demo each for writing, chat and general it scored 18 of 19 cases, and no prose case
-became a list. The 0.6b makes almost no lists, but it does not invent them either. Fast already sends
-40 words and up to the 1.7b. The model writes "- ", and `bulletMarks` changes it to "•" outside the
+became a list. The 0.6b makes almost no lists, but it does not invent them either. From 40
+words Fast cleans in pieces, so `bulleted` decides there. The model writes "- ", and `bulletMarks` changes it to "•" outside the
 coding path. The old 80-word `bulleted` rule now runs only on text the model did not write, and it needs
 listing words ("also", "another", "finally"...). On length alone it bulleted 5 of 31 replayed real
 dictations, and all 5 were questions or reasoning. Test prompt changes with mlx-lm and
@@ -617,7 +617,7 @@ words: "I have bypass permissions on.", "That's pretty exciting.", "It doesn't m
 half of a sentence's content words surviving anywhere in the output counts as gone. Fires on 0 of 30
 bench cases and on none of the replayed cleanups that kept their sentences.
 
-**The text already in the field never goes into the cleanup prompt, and `inventsContent` is the net.**
+**The text already in the field never goes into the cleanup prompt, and `inventsContent` rejects a replacement.**
 It was there, labelled "context only, do not clean or repeat", so the model could copy its spellings.
 On 2026-12-18 qwen3-0.6b returned that text in place of the dictation, twice in a row: the user said "Or
 would it be fine keeping it on the text data?" and got the previous dictation again. Replayed, it
@@ -633,10 +633,14 @@ unreliably, the prompt prefix is cached for latency so every line costs, and the
 low-touch guards are blind to punctuation by design. The few-shot demonstrates the
 comma too, since demonstrations outweigh instructions at this size.
 
-**Fast sends 40 words and up to the careful model when it is installed** (`carefulWords`, Kaleb's
-choice on 2026-12-11: "Model by length"). That is 7% of 500 real dictations, and it is where
-qwen3-0.6b rewords long prompts and ships rules. Measured from a warm fast model, swap included:
-64 words 3.1 s, 92 words 4.3 s, 145 words 4.5 s. Short dictations keep the fast model.
+**Fast cleans 40 words and up in pieces on the model that is already loaded** (`inPieces`, Kaleb,
+2026-12-18: "transcriptions that are over like forty words take too long. Can you chop?"). It replaced his
+2026-12-11 choice "Model by length", which swapped in the 1.7b. Pieces are whole sentences up to 30 words. A
+piece that loses a content word, or a fifth of its words (`dropsAnyContent`), ships `ruleClean` for that
+piece only; no piece escalates. Replayed over 62 real dictations of 40 to 644 words, 1.7b against pieces:
+median 4.0 s against 0.7 s, p90 8.8 s against 1.5 s, words lost 0.6% against 0.3%. Without that check the pieces
+lost 2.4%, up to 22% of one dictation. The cost: no model sees a long list whole, so only `bulleted` can
+list it. The 1.7b made no list in those 62 either.
 
 **A guard rejection escalates once to the careful model before falling back to rules.**
 The guards are the app's own signal that a dictation was too disfluent for the fast

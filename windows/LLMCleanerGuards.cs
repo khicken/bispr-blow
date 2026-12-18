@@ -102,15 +102,15 @@ public partial class LLMCleaner
             });
     }
 
-    // Did the model write something else? The guards above look for lost words, and all but one need a
-    // long dictation, so a ten-word question that came back as a different sentence passed them all.
-    // Over 243 real cleanups the two that did this scored 0.57 and the next highest 0.26. Digits are
+    // Did the model write something else? The guards above look for lost words, so a ten-word question
+    // that came back as a different sentence passed them all. It catches a replacement, not an addition.
+    // Over 245 real cleanups the two that did this scored 0.57 and the next highest 0.26. Digits are
     // exempt because they render spoken numbers.
     public static bool InventsContent(string cleaned, string raw)
     {
         var spoken = string.Concat(Tokens(raw));
         var output = Tokens(cleaned);
-        var unspoken = output.Count(t => !char.IsDigit(t[0]) && !spoken.Contains(t, StringComparison.Ordinal));
+        var unspoken = output.Count(t => !IsNumber(Elements(t)[0]) && !spoken.Contains(t, StringComparison.Ordinal));
         return unspoken > output.Count * 0.4;
     }
 
