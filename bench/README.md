@@ -41,9 +41,7 @@ deterministic at temperature 0.2, and single-sample scoring swung a case by 30
 points between identical runs.
 
 The suite only exercises cleanup. Recognizer biasing (contextualStrings) cannot
-be measured here, because cases start from text that was never spoken. The
-draft_context case is a partial proxy: it checks whether an identifier present
-only in the draft survives cleanup.
+be measured here, because cases start from text that was never spoken.
 
 Both models still miss two things: applying self-corrections ("at 2 actually 3"
 should become "at 3") and rendering spoken filenames (".env"). Those are prompt

@@ -146,11 +146,8 @@ extension LLMCleaner {
         if !context.windowTitle.isEmpty {
             line += " — window: \(context.windowTitle)"
         }
-        // Draft goes before the transcript so its terms and register are in view, labelled as context
-        // so the model does not clean or continue it.
-        if !context.draft.isEmpty {
-            line += "\nAlready typed (context only, do not clean or repeat): \(context.draft)"
-        }
+        // The text already in the field stays out of the prompt: qwen3-0.6b returned it in place of
+        // the dictation. Its names still reach the recognizer through `draftTerms`.
         return line + "\nTranscript: \(transcript)"
     }
 

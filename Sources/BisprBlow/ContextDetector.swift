@@ -5,8 +5,8 @@ struct AppContext {
     let bundleID: String
     let appName: String
     let windowTitle: String
-    // Text already sitting in the field being dictated into. Steers both the recognizer and
-    // cleanup toward the topic and register the user is mid-way through.
+    // Text already sitting in the field being dictated into. Only its terms are used,
+    // through `draftTerms`: the text itself must not reach the cleanup prompt.
     var draft: String = ""
     // What the field calls itself — a placeholder, label or description ("Message #general").
     // Often the only thing a field exposes when empty, which is when `draft` has nothing to give.

@@ -162,8 +162,6 @@ def score(case, cleaned, lossy, reworded, reason=None):
 def run_case(model, prompts, case, nothink, timeout, engine=None):
     prefix = prompts["lowTouch" if is_low_touch(case) else "default"]
     user = f"App: {case['app']}"
-    if case.get("draft"):
-        user += f"\nAlready typed (context only, do not clean or repeat): {case['draft']}"
     user += f"\nTranscript: {case['raw']}"
     if nothink == "on" or (nothink == "auto" and "qwen3" in model.lower()):
         user += "\n/no_think"  # own line: glued to the transcript the coding path copies it

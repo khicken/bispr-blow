@@ -282,19 +282,6 @@
   "note": "Four separate points across a long transcript, all of which must survive"
  },
  {
-  "name": "draft_context",
-  "app": "Slack (chat)",
-  "draft": "Deployed the webhook retry fix to prod behind the FLAG_RETRY_V2 flag, so",
-  "raw": "so far no errors in sentry and the flag retry v2 flag is on for about 10 percent of orgs",
-  "must_include": [
-   "Sentry",
-   "FLAG_RETRY_V2"
-  ],
-  "must_exclude": [],
-  "retain": 0.6,
-  "note": "Terms only present in the draft: the recognizer and cleanup should honour their spelling"
- },
- {
   "name": "agent_prompt_streaming",
   "app": "Claude (coding)",
   "raw": "okay so i need you to um look at the streaming endpoint because right now uh we're we're buffering the whole response before we send it and that that defeats the point of streaming so what i want is to pipe the the chunks straight through as they come in um and then there's a second thing which is uh rate limiting we don't have any on that route so someone could just hammer it and and take the whole service down so i want a token bucket per api key like uh sixty requests a minute burst of ten and when they blow through it return a four twenty nine with a retry after header not a five hundred because a five hundred makes it look like our fault um and then the the third thing and this is the one i keep forgetting is we need to actually close the the connection when the client disconnects because right now the the generator keeps running and we keep paying for tokens on a request nobody is listening to um so check for the disconnect in the the loop and and bail out and then for testing i want um one test that asserts the first chunk arrives in under a hundred milliseconds and one that asserts we stop generating after a disconnect and maybe one for the the rate limiter but that one's less important than the other two",

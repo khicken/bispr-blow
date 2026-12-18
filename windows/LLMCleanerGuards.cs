@@ -102,6 +102,18 @@ public partial class LLMCleaner
             });
     }
 
+    // Did the model write something else? The guards above look for lost words, and all but one need a
+    // long dictation, so a ten-word question that came back as a different sentence passed them all.
+    // Over 243 real cleanups the two that did this scored 0.57 and the next highest 0.26. Digits are
+    // exempt because they render spoken numbers.
+    public static bool InventsContent(string cleaned, string raw)
+    {
+        var spoken = string.Concat(Tokens(raw));
+        var output = Tokens(cleaned);
+        var unspoken = output.Count(t => !char.IsDigit(t[0]) && !spoken.Contains(t, StringComparison.Ordinal));
+        return unspoken > output.Count * 0.4;
+    }
+
     public static List<string> Tokens(string text)
     {
         var tokens = new List<string>();
@@ -126,6 +138,7 @@ public partial class LLMCleaner
     public const string LostContent = "lost content words";
     public const string DroppedTail = "dropped the last thing said";
     public const string DroppedSentence = "dropped a whole sentence";
+    public const string Invented = "wrote words that were not said";
     public const string Reworded = "reworded content on the coding path";
 
     // Null when `cleaned` is accepted, otherwise one of the reasons above.
@@ -139,6 +152,7 @@ public partial class LLMCleaner
         // And the one that catches it stopping at the very end, where neither ratio can see it.
         if (DropsTail(cleaned, raw)) return DroppedTail;
         if (DropsSentence(cleaned, raw)) return DroppedSentence;
+        if (InventsContent(cleaned, raw)) return Invented;
         // Low touch promised delete/repunctuate/respell only. Check it: a swap leaves the length alone.
         if (lowTouch && RewordsContent(cleaned, raw, allowed)) return Reworded;
         return null;

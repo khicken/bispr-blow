@@ -617,6 +617,15 @@ words: "I have bypass permissions on.", "That's pretty exciting.", "It doesn't m
 half of a sentence's content words surviving anywhere in the output counts as gone. Fires on 0 of 30
 bench cases and on none of the replayed cleanups that kept their sentences.
 
+**The text already in the field never goes into the cleanup prompt, and `inventsContent` is the net.**
+It was there, labelled "context only, do not clean or repeat", so the model could copy its spellings.
+On 2026-12-18 qwen3-0.6b returned that text in place of the dictation, twice in a row: the user said "Or
+would it be fine keeping it on the text data?" and got the previous dictation again. Replayed, it
+copied in 13 of 210 runs with the field text and in 0 of 210 without it, whatever was dictated before, so
+the prompt cache was not the cause. The benefit was never there: the bench case for it failed in nearly
+every saved run. `draftTerms` still biases the recognizer. `inventsContent` rejects a cleanup when over 40%
+of its words were not said. Over 245 real cleanups it fires on those two only.
+
 **No em dash ever lands at the cursor.** It is a model tic rather than something
 the speaker said, and a comma carries the same break. Enforced in `sanitize` as a
 substitution, not asked for in the prompt: a 0.6b model obeys a style rule

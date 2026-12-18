@@ -323,7 +323,16 @@ enum SelfCheck {
         for (user, cleaned) in LLMCleaner.fewShot + LLMCleaner.lowTouchFewShot {
             let raw = String(user.split(separator: "\n").last!.dropFirst("Transcript: ".count))
             precondition(!LLMCleaner.dropsSentence(cleaned, raw: raw), "few-shot drops a sentence: \(cleaned)")
+            precondition(!LLMCleaner.inventsContent(cleaned, raw: raw), "few-shot invents words: \(cleaned)")
         }
+        // Verbatim from history: the model returned the text already in the field, twice in a row.
+        let typed = "Okay, it's probably fine if you benched it on the same set, but it would help to also "
+            + "train on the voice data"
+        precondition(LLMCleaner.rejection(typed, raw: "Or would it be fine keeping it on the text data?",
+                                          lowTouch: false, allowed: []) == .invented)
+        precondition(!LLMCleaner.userMessage(
+            context: AppContext(bundleID: "", appName: "Claude", windowTitle: "", draft: typed),
+            transcript: "so").contains(typed))
         // Verbatim from history, and it shipped: a 149-word dictation lost its whole closing sentence
         // and every guard stayed silent. Real strings rather than a paraphrase, because a shortened
         // stand-in trips `losesContent` and stops demonstrating the hole. Two holes, both pinned here.

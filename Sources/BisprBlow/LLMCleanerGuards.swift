@@ -92,6 +92,17 @@ extension LLMCleaner {
             }
     }
 
+    // Did the model write something else? The guards above look for lost words, and all but one need a
+    // long dictation, so a ten-word question that came back as a different sentence passed them all.
+    // Over 243 real cleanups the two that did this scored 0.57 and the next highest 0.26. Digits are
+    // exempt because they render spoken numbers.
+    static func inventsContent(_ cleaned: String, raw: String) -> Bool {
+        let spoken = tokens(raw).joined()
+        let out = tokens(cleaned)
+        let unspoken = out.filter { $0.first?.isNumber != true && !spoken.contains($0) }.count
+        return Double(unspoken) > Double(out.count) * 0.4
+    }
+
     static func tokens(_ text: String) -> [String] {
         text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
     }
@@ -108,6 +119,7 @@ extension LLMCleaner {
         case lostContent = "lost content words"
         case droppedTail = "dropped the last thing said"
         case droppedSentence = "dropped a whole sentence"
+        case invented = "wrote words that were not said"
         case reworded = "reworded content on the coding path"
     }
 
@@ -121,6 +133,7 @@ extension LLMCleaner {
         // And the one that catches it stopping at the very end, where neither ratio can see it.
         if dropsTail(cleaned, raw: raw) { return .droppedTail }
         if dropsSentence(cleaned, raw: raw) { return .droppedSentence }
+        if inventsContent(cleaned, raw: raw) { return .invented }
         // Low touch promised delete/repunctuate/respell only. Check it: a swap leaves the length alone.
         if lowTouch, rewordsContent(cleaned, raw: raw, allowed: allowed) { return .reworded }
         return nil

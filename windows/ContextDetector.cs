@@ -12,8 +12,8 @@ public enum AppCategory { Messaging, Coding, Writing, Browser, General }
 public record AppContext(string BundleID, string AppName, string WindowTitle, string Draft = "", string FieldLabel = "",
     string? BeforeCaret = null)
 {
-    // Text already sitting in the field being dictated into (Draft) steers both the recognizer and
-    // cleanup toward the topic and register the user is mid-way through. FieldLabel is what the field
+    // Text already sitting in the field being dictated into (Draft). Only its terms are used,
+    // through DraftTerms: the text itself must not reach the cleanup prompt. FieldLabel is what the field
     // calls itself — a placeholder, label or description ("Message #general"), often the only thing a
     // field exposes when empty, which is when the draft has nothing to give. BeforeCaret is up to 200
     // characters left of the caret, untrimmed, or null when the field does not say where its caret is;

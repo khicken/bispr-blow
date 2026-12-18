@@ -269,7 +269,14 @@ static partial class SelfCheck
         {
             var shotRaw = user.Split('\n')[^1]["Transcript: ".Length..];
             Check.That(!LLMCleaner.DropsSentence(cleaned, shotRaw), "few-shot drops a sentence: " + cleaned);
+            Check.That(!LLMCleaner.InventsContent(cleaned, shotRaw), "few-shot invents words: " + cleaned);
         }
+        // Verbatim from history: the model returned the text already in the field, twice in a row.
+        var typed = "Okay, it's probably fine if you benched it on the same set, but it would help to also "
+            + "train on the voice data";
+        Check.Equal(LLMCleaner.Rejection(typed, "Or would it be fine keeping it on the text data?", false,
+                                         LLMCleaner.NoTerms), LLMCleaner.Invented);
+        Check.That(!LLMCleaner.UserMessage(new AppContext("claude", "Claude", "Claude", typed), "so").Contains(typed));
         // Verbatim from history, and it shipped: a 149-word dictation lost its whole closing sentence
         // and every guard stayed silent. Two holes: presence rather than position, and the prefix loosener.
         var ramble = "Also, yeah, the dedication needs to be really worked on. I don't know why words keep getting "
