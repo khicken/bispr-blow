@@ -48,7 +48,7 @@ actor LLMCleaner {
     func clean(_ raw: String, context: AppContext) async -> (text: String, provider: String) {
         let result = await cleaned(Self.spokenQuotes(raw), context: context)
         var text = Self.numberedList(Self.spokenPunctuation(Self.applyVocabulary(result.text, vocabulary: settings.vocabulary)))
-        // The model decides lists itself, so the rule only sees text the model did not write.
+        // The model decides lists itself, so the rule only sees text no model saw whole (see `inPieces`).
         if result.provider == "rules" { text = Self.bulleted(text) }
         if context.category != .coding { text = Self.bulletMarks(text) }
         if let style = StyleContext(context).map({ settings.styles[$0] ?? $0.defaultStyle }) {
@@ -204,10 +204,12 @@ actor LLMCleaner {
                           lowTouch: Bool, corrections: Bool) async -> String {
         var out: [String] = []
         var modelIsUp = true
+        let started = Date()
         for piece in Self.pieces(text) {
             let words = piece.split(whereSeparator: \.isWhitespace).count
             var result = Self.ruleClean(piece, corrections: corrections)
-            if modelIsUp, words > Self.verbatimWords {
+            // Five seconds for the whole text, then rules for what is left.
+            if modelIsUp, words > Self.verbatimWords, Date().timeIntervalSince(started) < 5 {
                 switch await attempt(endpoint: endpoint, model: model, trimmed: piece, context: context,
                                      lowTouch: lowTouch, deadline: Self.deadlineMs(words: words)) {
                 case .ok(let cleaned):
@@ -216,16 +218,32 @@ actor LLMCleaner {
                     if !Self.dropsAnyContent(cleaned, raw: result) { result = cleaned }
                 case .rejected: break
                 // The abandoned generation still holds the model, so the next piece would wait too.
-                case .deadline, .failed: modelIsUp = false
+                case .deadline:
+                    logLine("a piece missed its deadline; using rules for the rest")
+                    modelIsUp = false
+                case .failed(let error):
+                    logLine("LLM cleanup failed (\(error)); using rules for the rest")
+                    resolved = nil
+                    modelIsUp = false
                 }
             }
             out.append(result)
         }
-        // No model saw the whole text, so the list rule has to.
-        return Self.bulleted(out.joined(separator: " "))
+        // No model saw the whole text, so the rules that need all of it run here.
+        let joined = Self.joined(out)
+        return Self.bulleted(Self.numberedList(corrections ? Self.applySelfCorrections(joined) : joined))
     }
 
-    // Whole sentences, grouped up to 30 words.
+    // A piece the model made into a list keeps its own lines.
+    static func joined(_ pieces: [String]) -> String {
+        pieces.reduce("") { text, piece in
+            if text.isEmpty { return piece }
+            let afterList = text.split(separator: "\n").last?.hasPrefix("- ") == true
+            return text + (afterList || piece.contains("\n") ? "\n" : " ") + piece
+        }
+    }
+
+    // Whole sentences, grouped up to 30 words. A longer sentence is a piece of its own.
     static func pieces(_ text: String) -> [String] {
         var pieces: [String] = []
         var count = 0

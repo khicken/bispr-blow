@@ -332,6 +332,11 @@ enum SelfCheck {
         precondition(LLMCleaner.dropsAnyContent("Fix the header.", raw: "Fix the header and the collapsible."))
         precondition(LLMCleaner.dropsAnyContent("Send the report to finance today.",
                                                 raw: "Send the report to finance today. And make sure we have all of them."))
+        precondition(LLMCleaner.dropsAnyContent("Do ship it to users today.", raw: "Do not ship it to users today."))
+        precondition(LLMCleaner.dropsAnyContent("Ship it to the users today.", raw: "Ship it to the 10 users today."))
+        precondition(!LLMCleaner.dropsAnyContent("Don't ship it to users.", raw: "Do not ship it to users."))
+        precondition(LLMCleaner.joined(["Get these:\n- milk\n- eggs", "Then call me."])
+                     == "Get these:\n- milk\n- eggs\nThen call me.")
         precondition(!LLMCleaner.dropsAnyContent("Fix the header, and the collapsible.",
                                                  raw: "fix the header and the collapsible"))
         // Verbatim from history: the model returned the text already in the field, twice in a row.

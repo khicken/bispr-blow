@@ -96,8 +96,12 @@ extension LLMCleaner {
     // words, such as "And make sure we have all of them."
     static func dropsAnyContent(_ cleaned: String, raw: String) -> Bool {
         if tokens(cleaned).count * 5 < tokens(raw).count * 4 { return true }
+        // `contentWords` skips short and common words, and a lost "not" or number changes the meaning.
+        // "t" is the tail of "don't".
+        let negations = { tokens($0).filter { ["not", "no", "never", "cannot", "without", "t"].contains($0) }.count }
+        if negations(cleaned) < negations(raw) { return true }
         let out = tokens(cleaned).joined()
-        return contentWords(raw).contains { !out.contains($0) }
+        return (contentWords(raw) + tokens(raw).filter { $0.first?.isNumber == true }).contains { !out.contains($0) }
     }
 
     // Did the model write something else? The guards above look for lost words, so a ten-word question
