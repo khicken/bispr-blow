@@ -711,6 +711,8 @@ enum SelfCheck {
         precondition(UpdateChecker.isNewer("v0.3.0", than: "0.2.0"))
         precondition(UpdateChecker.isNewer("v0.10.0", than: "0.9.0"))
         precondition(UpdateChecker.isNewer("v0.2.1", than: "0.2"))
+        precondition(UpdateChecker.isNewer("v0.3.01", than: "0.3"))
+        precondition(UpdateChecker.isNewer("v0.3.10", than: "0.3.09"))
         precondition(!UpdateChecker.isNewer("v0.2.0", than: "0.2.0"))
         precondition(!UpdateChecker.isNewer("v0.2.0", than: "0.2"))
         precondition(!UpdateChecker.isNewer("v0.1.9", than: "0.2.0"))

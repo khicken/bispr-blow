@@ -177,6 +177,8 @@ static class SelfCheckCloud
         Check.That(UpdateChecker.IsNewer("v0.3.0", "0.2.0"));
         Check.That(UpdateChecker.IsNewer("v0.10.0", "0.9.0"));
         Check.That(UpdateChecker.IsNewer("v0.2.1", "0.2"));
+        Check.That(UpdateChecker.IsNewer("v0.3.01", "0.3"));
+        Check.That(UpdateChecker.IsNewer("v0.3.10", "0.3.09"));
         Check.That(!UpdateChecker.IsNewer("v0.2.0", "0.2.0"));
         Check.That(!UpdateChecker.IsNewer("v0.2.0", "0.2"));
         Check.That(!UpdateChecker.IsNewer("v0.1.9", "0.2.0"));

@@ -291,11 +291,11 @@ line on Home. Its button now opens the Sparkle window.
 the login Keychain and backed up in `~/.bisprblow-signing/sparkle_ed25519_private.key`, beside the
 Developer ID key. Never regenerate it: installed apps accept only feeds that this key signs.
 
-**Versions: a bug fix adds 1 to the last number, and a feature release adds 1 to the middle one**
-(Kaleb, 2026-12-17). After v0.3, the fixes are v0.3.1, v0.3.2 and so on, and the next feature
-release is v0.4. `UpdateChecker.isNewer` compares each part as a whole number, like every other
-tool. The old rule added a digit for a fix (v0.2.59 → v0.2.591). It made 0.2.7 older than 0.2.591,
-so no 0.2 release below 0.2.592 was possible, and it forced v0.3. Do not go back to it. The website
+**Versions: every release adds 1 to the last number, written with two digits, and the middle number
+moves only when Kaleb says so** (Kaleb, 2026-12-18: "we shouldnt be bumping minor versions that often").
+After v0.3 come v0.3.01, v0.3.02 and so on, for fixes and features alike. `UpdateChecker.isNewer`
+compares each part as a whole number, so 0.3.01 equals 0.3.1: never use both. The older rule
+added a digit for a fix (v0.2.59 → v0.2.591). It made 0.2.7 older than 0.2.591 and forced v0.3. The website
 version is `BISPRBLOW_VERSION` in `khicken/website`, `src/app/site.ts`. The download links use it
 as the tag, so push it only after the release has its files.
 
