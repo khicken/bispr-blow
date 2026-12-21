@@ -835,9 +835,7 @@
                     BorderBrush="{DynamicResource Bj.Border}" BorderThickness="1">
               <Grid x:Name="PART_Host">
                 <Border x:Name="PART_Pill" HorizontalAlignment="Left" CornerRadius="7" Background="{DynamicResource Bj.Field}"
-                        BorderBrush="{DynamicResource Bj.Border}" BorderThickness="1">
-                  <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
-                </Border>
+                        BorderBrush="{DynamicResource Bj.Border}" BorderThickness="1"/>
                 <UniformGrid x:Name="PART_Items" Rows="1"/>
               </Grid>
             </Border>

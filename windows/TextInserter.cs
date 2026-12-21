@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace BisprBlow;
@@ -44,8 +45,7 @@ static class TextInserter
 
             try
             {
-                // Let the clipboard write commit before synthesizing the paste.
-                await Task.Delay(100);
+                await ClipboardFreeAsync();
                 await ModifiersReleasedAsync();
                 SendKeys((0x11, true), (0x56, true), (0x56, false), (0x11, false));  // Ctrl+V
                 // Enter goes after the paste, on its own delay: sending before the field has the
@@ -78,6 +78,18 @@ static class TextInserter
     {
         var inputs = edges.Select(e => new Input { Type = 1, Vk = (ushort)e.Vk, Flags = e.Down ? 0u : 2u }).ToArray();
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>());
+    }
+
+    // The write is finished, but clipboard managers open the clipboard to read it as soon as it changes,
+    // and a paste that arrives meanwhile is lost. Two clear looks in a row, or 100ms at most.
+    static async Task ClipboardFreeAsync()
+    {
+        var clear = 0;
+        for (var waited = Stopwatch.StartNew(); clear < 2 && waited.ElapsedMilliseconds < 100;)
+        {
+            await Task.Delay(10);
+            clear = GetOpenClipboardWindow() == IntPtr.Zero ? clear + 1 : 0;
+        }
     }
 
     // The shortcut's own modifiers may still be down (a locked session stops on Ctrl+Win going down):
@@ -170,6 +182,7 @@ static class TextInserter
     [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
     [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr owner);
     [DllImport("user32.dll")] static extern bool CloseClipboard();
+    [DllImport("user32.dll")] static extern IntPtr GetOpenClipboardWindow();
     [DllImport("user32.dll")] static extern bool EmptyClipboard();
     [DllImport("user32.dll")] static extern uint EnumClipboardFormats(uint format);
     [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint format);

@@ -70,7 +70,7 @@
                       ToolTip="Hold your voice command shortcut and say what to do. Sends your words, its button and field names, and your open app names to TypeSafe. Asks before delete, send or pay."
                       IsChecked="{Binding VoiceCommands, Source={x:Static local:AppSettings.Shared}, Mode=TwoWay}"/>
             <CheckBox Style="{StaticResource Bj.ToggleRow}" Content="Check for updates"
-                      ToolTip="Checks GitHub at launch. Sends nothing about you."
+                      ToolTip="Checks GitHub every few hours. Sends nothing about you."
                       IsChecked="{Binding CheckForUpdates, Source={x:Static local:AppSettings.Shared}, Mode=TwoWay}"/>
           </StackPanel>
         </Border>

@@ -149,7 +149,7 @@ public partial class LLMCleaner
             var vocabulary = settings.Vocabulary;
             var messages = StaticPrefix(vocabulary, lowTouch);
             messages.Add(new("user", UserMessage(context, trimmed)));
-            var cleaned = await BeforeDeadline(deadline, ct => CompleteAsync(model, messages, ct));
+            var cleaned = await BeforeDeadline(deadline, ct => CompleteAsync(model, messages, trimmed, ct));
             // Empty output falls back to rule-cleaned text, not the bare transcript.
             var corrections = context.Category != AppCategory.Coding;
             var result = Sanitize(cleaned, fallback: RuleClean(trimmed, corrections));
@@ -223,13 +223,14 @@ public partial class LLMCleaner
         return await running;
     }
 
-    // Called as a dictation starts: if the model was freed while idle, priming it now overlaps the
-    // load with the speaking instead of spending the cleanup deadline on it. The prefix of whatever
-    // the last dictation used is a cache hit when the model is still warm.
-    public async Task PrepareAsync()
+    // Called as a dictation starts, once the app in front is known: loading a model freed while idle, or
+    // switching to the other prompt, then overlaps the speaking instead of spending the cleanup
+    // deadline. A cache hit when neither is needed.
+    public async Task PrepareAsync(AppContext context)
     {
         if (resolved is not { } r) return;
         LocalEngine.Shared.KeepLoaded();
+        lastLowTouch = context.Category == AppCategory.Coding;
         try { await LocalEngine.Shared.WarmAsync(r.Model, StaticPrefix(settings.Vocabulary, lastLowTouch)); }
         catch (Exception e) { Log.Line($"prepare failed ({e.Message})"); }
     }
@@ -349,7 +350,7 @@ public partial class LLMCleaner
 
     // ---- Chat call
 
-    Task<string> CompleteAsync(string model, IReadOnlyList<ChatMessage> messages, CancellationToken ct = default) =>
+    Task<string> CompleteAsync(string model, IReadOnlyList<ChatMessage> messages, string draft = "", CancellationToken ct = default) =>
         // Qwen3 is a hybrid reasoner and the runtime ignores reasoning_effort and
         // chat_template_kwargs. Measured on qwen3-0.6b: without /no_think it burns ~1400 reasoning
         // tokens and 8s per dictation; with it, 1 token and 0.2s. Last message only, so the cached
@@ -359,7 +360,7 @@ public partial class LLMCleaner
         // "Transcript: <words>", and the low-touch path copies every spoken word out. Measured over 15
         // short terminal dictations: 10 of 15 wrong glued, 0 of 15 on its own line, same latency
         // (134ms vs 141ms). Adding a coding demonstration does not fix it (9 of 15 still bad).
-        LocalEngine.Shared.CompleteAsync(model, WithThinkingOff(messages, model), ct);
+        LocalEngine.Shared.CompleteAsync(model, WithThinkingOff(messages, model), draft, ct);
 
     // ---- Swift Character semantics. The guards count and classify what a reader sees as one
     // character, not UTF-16 units, so a decomposed "é" is one letter here as it is on the Mac.

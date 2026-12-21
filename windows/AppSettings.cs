@@ -229,7 +229,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     // Off by default: a voice command sends the front app's on-screen labels to TypeSafe.
     public bool VoiceCommands { get => s.VoiceCommands; set { s.VoiceCommands = value; Changed(); } }
 
-    // One request to api.github.com at launch. Off, nothing is asked and nothing is sent.
+    // One request to api.github.com at launch and every few hours after. Off, nothing is asked and nothing is sent.
     public bool CheckForUpdates { get => s.CheckForUpdates; set { s.CheckForUpdates = value; Changed(); } }
 
     // Which look the app draws in. For Custom, CustomThemeId says which of the user's own themes.

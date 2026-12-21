@@ -51,9 +51,10 @@ Get-Process BisprBlow -ErrorAction SilentlyContinue | Stop-Process -Force -Error
 Get-Process BisprBlow -ErrorAction SilentlyContinue | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 
 # One installed copy, on purpose: two copies means two keyboard hooks fighting over one shortcut.
-# /MIR also removes files a previous version had and this one does not. Exit codes below 8 are success.
+# /MIR also removes files a previous version had and this one does not, except the installer's
+# uninstaller. Exit codes below 8 are success.
 $dest = Join-Path $env:LOCALAPPDATA 'Programs\BisprBlow'
-robocopy $publish $dest /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+robocopy $publish $dest /MIR /XF unins000.* /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copy to $dest failed." }
 
 $lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\BisprBlow.lnk'

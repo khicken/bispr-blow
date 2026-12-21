@@ -77,18 +77,12 @@ public partial class DashboardWindow : Window
         UpdateButton.Content = updates.Stage switch
         {
             UpdateStage.Downloading => $"Downloading update… {updates.Percent}%",
-            UpdateStage.Ready => $"Restart to update to {updates.StagedVersion}",
+            UpdateStage.Ready => "Relaunch to update",
             _ => $"Update to {latest}",
         };
     }
 
-    // A staged update installs now and the app comes back on the new version; anything else is the
-    // release page, as before there was a download.
-    void OnUpdate(object sender, RoutedEventArgs e)
-    {
-        if (UpdateChecker.Shared.Apply(relaunch: true)) Application.Current.Shutdown();
-        else UpdateChecker.Shared.OpenRelease();
-    }
+    void OnUpdate(object sender, RoutedEventArgs e) => App.RelaunchToUpdate();
 
     void NavChecked(object sender, RoutedEventArgs e)
     {

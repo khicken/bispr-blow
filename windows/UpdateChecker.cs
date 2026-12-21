@@ -12,10 +12,10 @@ namespace BisprBlow;
 
 public enum UpdateStage { None, Downloading, Ready }
 
-// Asks GitHub at launch whether a newer release exists and, as Sparkle does on the Mac, fetches it in the
+// Asks GitHub at launch and every few hours whether a newer release exists and fetches it in the
 // background and installs it on quit. The zip lands in %LOCALAPPDATA%\BisprBlow\update, is checked
-// against the SHA-256 the release lists, and is unpacked to update\<version>. The sidebar button then
-// restarts into it; otherwise quitting installs it. The install is apply.ps1, because a running exe
+// against the SHA-256 the release lists, and is unpacked to update\<version>. "Relaunch to update"
+// then restarts into it; otherwise quitting installs it. The install is apply.ps1, because a running exe
 // and its DLLs cannot be overwritten: it waits for this process to exit, copies the staged folder over
 // the install folder, and starts the app again when asked to. Models and settings live under
 // %LOCALAPPDATA% and %APPDATA%, never in the install folder, and the copy deletes nothing.
@@ -71,7 +71,7 @@ public sealed class UpdateChecker : INotifyPropertyChanged
         typeof(UpdateChecker).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion.Split('+')[0] is { Length: > 0 } version ? version : null;
 
-    // The launch check (the caller honours the setting) and the tray item. The download runs on without
+    // The scheduled check (the caller honours the setting) and the tray item. The download runs on without
     // being awaited; `Stage` reports it.
     public async Task CheckAndStageAsync()
     {
@@ -117,7 +117,8 @@ public sealed class UpdateChecker : INotifyPropertyChanged
     {
         if (staging is { IsCompleted: false }) return staging;
         if (Latest is not { } version || DownloadUrl is not { } url) return Task.CompletedTask;
-        if (Stage == UpdateStage.Ready && StagedVersion == version) return Task.CompletedTask;
+        // A newer one waits for the next launch: fetching it now would delete the one ready to install.
+        if (Stage == UpdateStage.Ready) return Task.CompletedTask;
         if (Digest is not { } digest)
         {
             Log.Line("update: the release lists no digest for the zip, not downloading");
@@ -308,6 +309,9 @@ public sealed class UpdateChecker : INotifyPropertyChanged
             if ($code -lt 8) { $code = Robo $Staging $Install BisprBlow.exe BisprBlow.dll }
             if ($code -lt 8) {
                 Say "copied (robocopy $code)"
+                # The version Windows lists under installed apps, when the installer put this copy there.
+                $listed = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6A0C7F0E-5B0B-4E0B-9C1D-7B1A5B0E2F31}_is1'
+                if (Test-Path -LiteralPath $listed) { Set-ItemProperty -LiteralPath $listed -Name DisplayVersion -Value (Split-Path -Leaf $Staging) }
                 Remove-Item -LiteralPath $Staging -Recurse -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
             } else {

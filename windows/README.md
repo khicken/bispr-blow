@@ -29,15 +29,15 @@ When you change one platform, the file to change on the other has the same name.
 | `App.swift` | `Program.cs`, `App.xaml(.cs)` | Tray icon instead of menu bar item; same CLI seams |
 | `AppSettings.swift` | `AppSettings.cs` | JSON in `%APPDATA%\BisprBlow\settings.json` instead of a defaults suite |
 | `AudioRecorder.swift` | `AudioRecorder.cs` | WASAPI (NAudio) instead of AVCaptureSession |
-| `Parakeet.swift`, `Transcriber.swift` | same names | Parakeet TDT through sherpa-onnx on the CPU instead of FluidAudio/CoreML; segments up to the latest pause are transcribed during speech |
-| `LocalEngine.swift` | `LocalEngine.cs` | GGUF through llama.cpp (LLamaSharp) instead of MLX, on any GPU through Vulkan, CPU otherwise |
+| `Parakeet.swift`, `Transcriber.swift` | same names | Parakeet TDT through sherpa-onnx on the CPU instead of FluidAudio/CoreML; segments up to the latest pause are transcribed during speech, and the rest early whenever the speaker goes quiet |
+| `LocalEngine.swift` | `LocalEngine.cs` | GGUF through llama.cpp (LLamaSharp) instead of MLX, on any GPU through Vulkan, CPU otherwise; replies are drafted from the transcript (`DraftCursor.cs`) |
 | `LLMCleaner*.swift` | `LLMCleaner*.cs` | Ported as-is: prompts, guards, rules, respeller |
 | `ShortcutMonitor.swift`, `SystemFnKey.swift` | `ShortcutMonitor.cs` | Low-level keyboard/mouse hooks instead of a CGEvent tap; no fn key exists |
 | `TextInserter.swift` | `TextInserter.cs` | Clipboard + SendInput Ctrl+V, clipboard restored |
 | `ContextDetector.swift`, `ScreenElements.swift`, `CorrectionWatcher.swift` | same names | UI Automation instead of the AX API |
 | `CloudClient.swift`, `SyncEngine.swift`, … | same names | Ported as-is over HttpClient |
 | `UI/*.swift` | `UI/*.xaml(.cs)` | WPF; theme is `Bj.*` DynamicResources (see `UI/Theme.cs`) |
-| `AppUpdater.swift` (Sparkle) | `UpdateChecker.cs` | Downloads the release zip in the background, checks its SHA-256 against the release, installs on quit or from the sidebar's restart button through a small PowerShell copy script. Falls back to the release page when the install folder is not writable |
+| `AppUpdater.swift` (Sparkle) | `UpdateChecker.cs` | Downloads the release zip in the background, checks its SHA-256 against the release, installs on quit or from "Relaunch to update" (sidebar, tray menu, and once on the pill) through a small PowerShell copy script. Falls back to the release page when the install folder is not writable |
 | `Permissions.swift` | `Permissions.cs` | Only the microphone privacy switch exists on Windows |
 
 What does not come across, on purpose:

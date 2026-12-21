@@ -20,3 +20,4 @@ windows/Resources/words.txt
 # Visual Studio
 .vs/
 *.user
+memory/kb.duckdb*

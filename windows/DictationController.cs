@@ -23,6 +23,7 @@ public sealed class DictationController : INotifyPropertyChanged
     }
 
     Phase state = Phase.Idle;
+    public bool IsIdle => state == Phase.Idle;
     public Phase State { get => state; private set => Set(ref state, value); }
     bool IsRecording => state is Phase.Recording or Phase.Locked;
 
@@ -166,6 +167,13 @@ public sealed class DictationController : INotifyPropertyChanged
         monitor.BeginLockedSession();
     }
 
+    // For news that can wait: not over a dictation, nor over a notice about one.
+    public async Task NotifyWhenIdleAsync(string message, (string Label, Action Run) action)
+    {
+        while (!IsIdle || Notice != null) await Task.Delay(1000);
+        ShowNotice(message, 12, action);
+    }
+
     void ShowNotice(string message, double seconds = 4, (string Label, Action Run)? action = null)
     {
         Notice = message;
@@ -206,7 +214,6 @@ public sealed class DictationController : INotifyPropertyChanged
         }
         // Speaking again means the last dictation's edits are done, before this one's text can land beside them.
         CorrectionWatcher.Cancel();
-        _ = Task.Run(cleaner.PrepareAsync);
         _ = Task.Run(() => CaretJoin.LowercaseWords.Count);
         ActivationTrace.Mark("onStart");
         sendEnter = action == ShortcutAction.PressEnter;
@@ -219,6 +226,7 @@ public sealed class DictationController : INotifyPropertyChanged
                      $"category={read.Category} title={read.WindowTitle.Length}chars " +
                      $"draft={read.Draft.Length}chars caret={(read.BeforeCaret is { } c ? $"{c.Length}chars" : "unread")} " +
                      $"terms={read.DraftTerms.Count}");
+            _ = cleaner.PrepareAsync(read);
             return read;
         });
         var device = AudioRecorder.CurrentInputDeviceName();

@@ -17,6 +17,7 @@ static class SelfCheckText
         HistoryRoundTrip();
         NumberedList();
         DisfluencyRules();
+        CheckDraft();
     }
 
     // The three kinds of word that must survive lowercasing sentence starts: the failure that matters
@@ -280,6 +281,47 @@ static class SelfCheckText
         foreach (var text in prose) Check.That(List(text) == text, "became a list: " + text);
         // Already formatted, by the model or the speaker.
         Check.Equal(List("Steps:\n1. Build\n2. Ship"), "Steps:\n1. Build\n2. Ship");
+    }
+
+    // How many steps a cleanup takes with the transcript as its draft. One step per word means the
+    // cursor lost its place and the draft does nothing.
+    static void CheckDraft()
+    {
+        static int Steps(string transcript, string reply)
+        {
+            var ids = new List<string>();
+            LLama.Native.LLamaToken Token(string word)
+            {
+                if (!ids.Contains(word)) ids.Add(word);
+                return ids.IndexOf(word);
+            }
+            var cursor = new DraftCursor([.. transcript.Split(' ').Select(Token)], t => ids[(int)t]);
+            var wanted = reply.Split(' ').Select(Token).ToArray();
+            var steps = 0;
+            for (var at = 0; at < wanted.Length; steps++)
+            {
+                cursor.Accept(wanted[at++]);
+                var guess = cursor.Next();
+                var right = 0;
+                while (right < guess.Length && at < wanted.Length && guess[right].Equals(wanted[at]))
+                {
+                    cursor.Accept(wanted[at++]);
+                    right++;
+                }
+                cursor.Checked(right == guess.Length);
+            }
+            return steps;
+        }
+        Check.Equal(Steps("a b c d e f g h", "a b c d e f g h"), 1);
+        // A dropped filler, a new capital, and a comma the reply added or replaced.
+        Check.Equal(Steps("a b um c d e f g", "a b c d e f g"), 2);
+        Check.Equal(Steps("so a b c d e f", "A b c d e f"), 1);
+        Check.Equal(Steps("a b c d e f", "a b , c d e f"), 2);
+        Check.Equal(Steps("a b . c d e f", "a b , c d e f"), 2);
+        // Repeated words are placed by the words before them.
+        Check.Equal(Steps("the a b the c d um the e f g h", "the a b the c d the e f g h"), 2);
+        // Nothing in common costs nothing extra.
+        Check.Equal(Steps("a b c", "x y z"), 3);
     }
 
     // Filler "like", stutters and closed-class self-corrections that history.json showed surviving

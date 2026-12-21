@@ -87,7 +87,8 @@ public sealed class Parakeet
 // buffer restarts the filter at every boundary). And on the CPU the recognizer takes about 50ms per
 // second of audio, so a 24s dictation waited 1.1s after release: instead, everything up to the latest
 // pause is transcribed while the speaker carries on, and release only transcribes what follows it.
-// Text was identical on the bench clips. `Append` runs on the capture thread.
+// Text was identical on the bench clips. And whenever the speaker goes quiet, what is left is
+// transcribed early on the guess that release comes next; any sound after it discards that text. `Append` runs on the capture thread.
 sealed class ParakeetStream
 {
     const int Rate = 16_000;
@@ -97,6 +98,11 @@ sealed class ParakeetStream
     // 300ms at least 13 dB under the segment's average: a breath or a pause between phrases.
     const int PauseFrames = 15;
     const double PauseRatio = 0.05;
+    // 160ms at least 17 dB under the average, stricter than a pause. Audio after it is dropped only
+    // while it stays within 6 dB of that quiet, so a softly spoken last word still counts as speech.
+    const int EarlyFrames = 8;
+    const double EarlyRatio = 0.02;
+    const double EarlyRise = 4;
 
     readonly object gate = new();
     readonly List<float> audio = [];
@@ -112,6 +118,9 @@ sealed class ParakeetStream
     double energyTotal;
     // The pause level at the last cut: a tail with nothing above it is the trailing silence.
     double quiet;
+    // The first `Frames` frames since `committed`, transcribed before release. `Level` is the energy
+    // that counts as speech after them.
+    (int Frames, double Level, Task<string?> Text)? early;
 
     // Channel 0 only, as `AudioRecorder.Measure` does. A new sample rate (a device change
     // mid-dictation) starts another resampler, so no audio is resampled as if it were at the other rate.
@@ -168,7 +177,9 @@ sealed class ParakeetStream
             energy.Add(sum / Frame);
             energyTotal += sum / Frame;
         }
-        if (!segments.IsCompleted || energy.Count < MinSegment / Frame + PauseFrames) return;
+        if (!segments.IsCompleted) return;
+        TranscribeEarly();
+        if (energy.Count < MinSegment / Frame + PauseFrames) return;
 
         var threshold = energyTotal / energy.Count * PauseRatio;
         // The latest pause that leaves at least MinSegment before it, so each cut commits the most audio.
@@ -177,11 +188,12 @@ sealed class ParakeetStream
         {
             run = energy[f] < threshold ? run + 1 : 0;
             if (run < PauseFrames) continue;
-            var frames = f + PauseFrames / 2;
-            var chunk = audio.GetRange(committed, frames * Frame).ToArray();
-            var head = segments.Result;
-            segments = head == null ? segments
-                : Task.Run(() => Parakeet.Shared.Transcribe(chunk) is { } text ? Join(head, text) : null);
+            // The early pass usually ended inside this same pause, and then its text is this segment's.
+            var reuse = early is { } e && e.Frames > f && e.Frames <= f + PauseFrames ? early : null;
+            var frames = reuse?.Frames ?? f + PauseFrames / 2;
+            var segment = reuse?.Text ?? Transcribe(audio.GetRange(committed, frames * Frame).ToArray());
+            segments = JoinAsync(segments, segment);
+            early = null;
             committed += frames * Frame;
             quiet = threshold;
             energyTotal -= energy.Take(frames).Sum();
@@ -190,8 +202,30 @@ sealed class ParakeetStream
         }
     }
 
-    static string Join(string head, string tail) =>
-        head.Length == 0 ? tail : tail.Length == 0 ? head : $"{head} {tail}";
+    void TranscribeEarly()
+    {
+        if (early is { Text.IsCompleted: false } || energy.Count < EarlyFrames) return;
+        var level = energyTotal / energy.Count * EarlyRatio;
+        if (!QuietFrom(energy.Count - EarlyFrames, level)) return;
+        if (early is { } done && QuietFrom(done.Frames, done.Level)) return;
+        level = Math.Min(level, energy.TakeLast(EarlyFrames).Max() * EarlyRise);
+        early = (energy.Count, level, Transcribe(audio.GetRange(committed, energy.Count * Frame).ToArray()));
+    }
+
+    bool QuietFrom(int frame, double level)
+    {
+        for (var i = frame; i < energy.Count; i++) if (energy[i] > level) return false;
+        return true;
+    }
+
+    static Task<string?> Transcribe(float[] samples) => Task.Run(() => Parakeet.Shared.Transcribe(samples));
+
+    // Null when either half failed.
+    static async Task<string?> JoinAsync(Task<string?> head, Task<string?> tail)
+    {
+        if (await head is not { } a || await tail is not { } b) return null;
+        return a.Length == 0 ? b : b.Length == 0 ? a : $"{a} {b}";
+    }
 
     // Called on release. Null when resampling failed or the recognizer failed with audio in hand.
     public async Task<string?> TranscribeAsync()
@@ -199,6 +233,7 @@ sealed class ParakeetStream
         Task<string?> head;
         float[] tail, all;
         double peak;
+        Task<string?>? ready;
         lock (gate)
         {
             if (failed) return null;
@@ -207,13 +242,15 @@ sealed class ParakeetStream
             tail = audio.GetRange(committed, audio.Count - committed).ToArray();
             all = committed == 0 ? tail : audio.ToArray();
             peak = energy.DefaultIfEmpty(0).Max();
+            ready = early is { } e && QuietFrom(e.Frames, e.Level) ? e.Text : null;
+            Log.Line($"asr tail={(double)tail.Length / Rate:0.0}s of {(double)all.Length / Rate:0.0}s early={ready != null}");
         }
         if (all.Length == 0) return "";
         // A segment that failed loses nothing: the whole clip is still here.
-        if (await head is not { } done) return await Task.Run(() => Parakeet.Shared.Transcribe(all));
+        if (await head is not { } done) return await Transcribe(all);
         // Release after a pause leaves a tail of silence, which the recognizer has never been given
         // alone and could hear a word in.
         if (committed > 0 && peak < quiet) return done;
-        return await Task.Run(() => Parakeet.Shared.Transcribe(tail)) is { } text ? Join(done, text) : null;
+        return await JoinAsync(head, ready ?? Transcribe(tail));
     }
 }

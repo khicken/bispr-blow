@@ -17,7 +17,7 @@
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- build.ps1 stamps the tag the build sits on over this; otherwise this is the version. -->
-    <Version>0.2.53</Version>
+    <Version>0.3.02</Version>
     <Product>BisprBlow</Product>
     <Company>BisprBlow</Company>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -50,5 +50,10 @@
     <Resource Include="Resources\**\*.png;Resources\**\*.jpg;Resources\**\*.ico" />
     <Content Include="Resources\words.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Resources\words.txt')" />
   </ItemGroup>
+
+  <!-- The Vulkan package copies its Linux libraries (58 MB) whatever the runtime identifier. -->
+  <Target Name="DropLinuxLibraries" AfterTargets="Publish">
+    <RemoveDir Directories="$(PublishDir)runtimes\linux-x64" />
+  </Target>
 
 </Project>

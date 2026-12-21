@@ -49,8 +49,8 @@ public partial class App : Application
         // Wiring only: cloud sync wakes on new history entries and a slow timer, and touches the
         // network only while someone is signed in with a sync switch on.
         SyncEngine.Shared.Start();
-        // One shot at launch that downloads in the background, silent about every failure — see UpdateChecker.
-        if (AppSettings.Shared.CheckForUpdates) _ = UpdateChecker.Shared.CheckAndStageAsync();
+        UpdateChecker.Shared.PropertyChanged += OfferRelaunch;
+        _ = WatchForUpdatesAsync();
 
         HandleArgs(StartupArgs, reopen: false);
         // First run: open the dashboard so setup is visible. The marker file is the Mac's
@@ -65,6 +65,35 @@ public partial class App : Application
         }
     }
 
+    // At launch and every few hours after, because the app runs for days. Silent about every failure —
+    // see UpdateChecker.
+    async Task WatchForUpdatesAsync()
+    {
+        while (!stopListening.IsCancellationRequested)
+        {
+            if (AppSettings.Shared.CheckForUpdates) await UpdateChecker.Shared.CheckAndStageAsync();
+            try { await Task.Delay(TimeSpan.FromHours(4), stopListening.Token); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    // Said once on the pill when an update is ready, since most people never open the dashboard. The
+    // sidebar and the tray menu keep the offer.
+    void OfferRelaunch(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UpdateChecker.Stage) && UpdateChecker.Shared.Stage == UpdateStage.Ready)
+            Dispatcher.BeginInvoke(() => controller.NotifyWhenIdleAsync("Update ready", ("Relaunch", RelaunchToUpdate)));
+    }
+
+    // Installs the staged update and comes back on the new version, after any dictation under way;
+    // with nothing staged, the release page.
+    public static async void RelaunchToUpdate()
+    {
+        while (!((App)Current).controller.IsIdle) await Task.Delay(200);
+        if (UpdateChecker.Shared.Apply(relaunch: true)) Current.Shutdown();
+        else UpdateChecker.Shared.OpenRelease();
+    }
+
     // Set at logoff or shutdown, when Windows may end the install's copy half way. The update stays
     // staged and installs at the next quit instead.
     bool sessionEnding;
@@ -77,7 +106,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // Install on quit, as the Mac does. A no-op when nothing is staged or the restart button already started it.
+        // Install on quit, as the Mac does. A no-op when nothing is staged or a relaunch already started it.
         if (!sessionEnding) UpdateChecker.Shared.Apply(relaunch: false);
         stopListening.Cancel();
         ShortcutMonitor.Shared.Stop();
@@ -135,8 +164,10 @@ public partial class App : Application
         }
         menu.Items.Add("Open Dashboard", null, (_, _) => DashboardWindow.Show());
         menu.Items.Add("Settings…", null, (_, _) => DashboardWindow.Show(DashboardSection.Settings));
-        // A download under way or staged shows on the dashboard's update button; with neither, the release page.
-        menu.Items.Add("Check for Updates…", null, async (_, _) =>
+        // A download under way shows on the dashboard's update button; with neither, the release page.
+        if (UpdateChecker.Shared.Stage == UpdateStage.Ready)
+            menu.Items.Add("Relaunch to Update", null, (_, _) => RelaunchToUpdate());
+        else menu.Items.Add("Check for Updates…", null, async (_, _) =>
         {
             await UpdateChecker.Shared.CheckAndStageAsync();
             if (UpdateChecker.Shared.Stage == UpdateStage.None) UpdateChecker.Shared.OpenRelease();
@@ -177,7 +208,7 @@ public partial class App : Application
             catch (OperationCanceledException) { return; }
             catch (Exception e)
             {
-                Log.Line($"pipe: {e.Message}");
+                Log.Line($"pipe: {e}");
                 await Task.Delay(500);
             }
         }

@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.IO;
+using System.Numerics.Tensors;
 using System.Text;
 using LLama;
 using LLama.Common;
 using LLama.Native;
-using LLama.Sampling;
 
 namespace BisprBlow;
 
@@ -44,8 +44,9 @@ public sealed class LocalEngine
     // The tokens the KV cache holds for sequence 0, position i = token i.
     readonly List<LLamaToken> cached = [];
 
-    // A large model is freed after this long without a completion: the 1.7B one is 1.8 GB held for a
-    // whole session otherwise. `LLMCleaner.PrepareAsync` loads it again when the shortcut is pressed.
+    // A large model on the CPU is freed after this long without a completion: the 1.7B one is 1.8 GB of
+    // memory held for a whole session otherwise. `LLMCleaner.PrepareAsync` loads it again when the
+    // shortcut is pressed. On the GPU it stays, because that reload took 3 to 8 seconds.
     static readonly TimeSpan IdleUnload = TimeSpan.FromSeconds(600);
     // A model under this size is never freed for idleness. Freeing the fast model is what made the
     // first dictation after ten idle minutes slow on the Mac: a reload plus a re-warm, and the
@@ -55,7 +56,6 @@ public sealed class LocalEngine
     // Bounds a model that starts looping. The context also has to hold the few-shot prefix.
     const int MaxTokens = 2048;
     const uint ContextSize = 6144;
-    const float Temperature = 0.2f;
 
     // A dictation is starting on the loaded model, so its idle clock starts over.
     public void KeepLoaded()
@@ -104,7 +104,8 @@ public sealed class LocalEngine
     // One completion. Each prompt is diffed token by token against what the KV cache holds; only the
     // tail past the first difference is decoded. Matching on text instead is the trap: the cache holds
     // the previous reply, which the next prompt never contains, so a text match would never hit.
-    public async Task<string> CompleteAsync(string id, IReadOnlyList<ChatMessage> messages,
+    // `draft` is text the reply is likely to repeat; it changes the speed, not what the model picks.
+    public async Task<string> CompleteAsync(string id, IReadOnlyList<ChatMessage> messages, string draft = "",
                                             CancellationToken ct = default)
     {
         CancelUnload();
@@ -115,7 +116,7 @@ public sealed class LocalEngine
             {
                 await LoadAsync(id);
                 ct.ThrowIfCancellationRequested();
-                return await Task.Run(() => Generate(messages, ct), CancellationToken.None);
+                return await Task.Run(() => Generate(messages, draft, ct), CancellationToken.None);
             }
             finally { gate.Release(); }
         }
@@ -184,7 +185,10 @@ public sealed class LocalEngine
         Log.Line($"local model loaded {id} on the {(OnGpu ? "GPU" : "CPU")} in {started.ElapsedMilliseconds}ms");
     }
 
-    string Generate(IReadOnlyList<ChatMessage> messages, CancellationToken ct)
+    // Greedy, so a guess can be checked: a cleanup is mostly its transcript copied out, so each step
+    // decodes the next token together with the transcript tokens expected after it, and keeps the run
+    // the model itself would have picked.
+    string Generate(IReadOnlyList<ChatMessage> messages, string draft, CancellationToken ct)
     {
         var started = Stopwatch.StartNew();
         var ctx = context!;
@@ -195,25 +199,38 @@ public sealed class LocalEngine
         // The last prompt token is always decoded: its logits are what the first reply token is sampled from.
         var decoded = Prefill(prompt, prompt.Length - 1, ct, out var logitsAt);
         var prefilled = started.ElapsedMilliseconds;
-        var sampler = new DefaultSamplingPipeline
-        {
-            Temperature = Temperature, RepeatPenalty = 1, FrequencyPenalty = 0, PresencePenalty = 0,
-        };
+        var guesses = new DraftCursor(ctx.Tokenize(draft, false, false), t => ctx.DeTokenize([t]));
         var reply = new List<LLamaToken>();
         var batch = new LLamaBatch();
+        var limit = Math.Min(MaxTokens, room - DraftCursor.Largest);
+        var steps = 0;
         try
         {
-            while (reply.Count < Math.Min(MaxTokens, room))
+            var token = Best(logitsAt);
+            while (reply.Count < limit && !token.IsEndOfGeneration(ctx.Vocab))
             {
                 ct.ThrowIfCancellationRequested();
-                var token = sampler.Sample(ctx.NativeHandle, logitsAt);
-                if (token.IsEndOfGeneration(ctx.Vocab)) break;
                 reply.Add(token);
+                guesses.Accept(token);
+                var guess = guesses.Next();
                 batch.Clear();
                 batch.Add(token, cached.Count, LLamaSeqId.Zero, true);
+                for (var i = 0; i < guess.Length; i++) batch.Add(guess[i], cached.Count + 1 + i, LLamaSeqId.Zero, true);
                 Decode(batch);
+                steps++;
                 cached.Add(token);
-                logitsAt = 0;
+                cached.AddRange(guess);
+                var right = 0;
+                token = Best(0);
+                while (right < guess.Length && token.Equals(guess[right]))
+                {
+                    reply.Add(token);
+                    guesses.Accept(token);
+                    token = Best(++right);
+                }
+                guesses.Checked(right == guess.Length);
+                if (right < guess.Length && !Trim(cached.Count - guess.Length + right))
+                    throw new InvalidOperationException("the draft could not be removed from the cache");
             }
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -221,10 +238,9 @@ public sealed class LocalEngine
             ResetCache();
             throw;
         }
-        finally { (sampler as IDisposable)?.Dispose(); }
 
         var output = ctx.DeTokenize(reply);
-        Log.Line($"local completion {started.ElapsedMilliseconds}ms (prefill {prefilled}ms, {reply.Count} tokens) {output.Length}chars " +
+        Log.Line($"local completion {started.ElapsedMilliseconds}ms (prefill {prefilled}ms, {reply.Count} tokens in {steps} steps) {output.Length}chars " +
                  $"({decoded} of {prompt.Length} prompt tokens decoded)");
         return output;
     }
@@ -236,19 +252,7 @@ public sealed class LocalEngine
         var ctx = context!;
         var keep = 0;
         while (keep < Math.Min(maxKeep, cached.Count) && cached[keep].Equals(tokens[keep])) keep++;
-        // The removal result is not reported, and a refused trim must never leave stale positions, so
-        // the cache is checked and dropped whole if it did not shrink.
-        if (keep < cached.Count)
-        {
-            ctx.NativeHandle.MemorySequenceRemove(LLamaSeqId.Zero, keep, -1);
-            cached.RemoveRange(keep, cached.Count - keep);
-            if (keep > 0 && ctx.NativeHandle.MemorySequenceMaxPosition(LLamaSeqId.Zero).Value >= keep)
-            {
-                ctx.NativeHandle.MemoryClear(true);
-                cached.Clear();
-                keep = 0;
-            }
-        }
+        if (keep < cached.Count && !Trim(keep)) keep = 0;
 
         logitsAt = 0;
         var batch = new LLamaBatch();
@@ -273,6 +277,22 @@ public sealed class LocalEngine
         return tokens.Length - keep;
     }
 
+    LLamaToken Best(int logitsAt) =>
+        TensorPrimitives.IndexOfMax(context!.NativeHandle.GetLogitsIth(logitsAt));
+
+    // Cuts the KV cache back to its first `keep` tokens. The removal result is not reported, and a
+    // refused trim must never leave stale positions, so the cache is checked and dropped whole, and this
+    // is false, if it did not shrink.
+    bool Trim(int keep)
+    {
+        var memory = context!.NativeHandle;
+        memory.MemorySequenceRemove(LLamaSeqId.Zero, keep, -1);
+        cached.RemoveRange(keep, cached.Count - keep);
+        if (keep == 0 || memory.MemorySequenceMaxPosition(LLamaSeqId.Zero).Value < keep) return true;
+        ResetCache();
+        return false;
+    }
+
     void ResetCache()
     {
         context?.NativeHandle.MemoryClear(true);
@@ -291,7 +311,11 @@ public sealed class LocalEngine
     {
         var template = new LLamaTemplate(weights!) { AddAssistant = assistant };
         foreach (var message in messages) template.Add(message.Role, message.Content);
-        return context!.Tokenize(Encoding.UTF8.GetString(template.Apply()), false, true);
+        var text = Encoding.UTF8.GetString(template.Apply());
+        // Qwen3's own way to turn reasoning off: the reply starts after an empty think block. Left to
+        // write the block itself it spent four steps on every reply, and once filled it for 6 seconds.
+        if (assistant && loadedId!.Contains("qwen3", StringComparison.OrdinalIgnoreCase)) text += "<think>\n\n</think>\n\n";
+        return context!.Tokenize(text, false, true);
     }
 
     void Free()
@@ -317,7 +341,7 @@ public sealed class LocalEngine
         lock (unloadLock)
         {
             unload?.Cancel();
-            if (context != null && loadedBytes < KeepResidentBytes) return;
+            if (context != null && (OnGpu || loadedBytes < KeepResidentBytes)) return;
             mine = unload = new CancellationTokenSource();
         }
         _ = Task.Run(async () =>

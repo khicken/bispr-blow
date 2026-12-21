@@ -40,6 +40,8 @@ public class SegmentedControl : Control
         base.OnApplyTemplate();
         host = GetTemplateChild("PART_Items") as UniformGrid;
         pill = GetTemplateChild("PART_Pill") as Border;
+        // Its own, because WPF froze the template's and the first layout then threw, so the window never opened.
+        if (pill != null) pill.RenderTransform = new TranslateTransform();
         area = GetTemplateChild("PART_Host") as FrameworkElement;
         if (area != null) area.SizeChanged += (_, _) => { laidOut = true; Select(animated: false); };
         Rebuild();

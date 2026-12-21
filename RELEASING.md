@@ -15,7 +15,8 @@ Releases are automatic. Push a tag and GitHub Actions does the rest.
 
 The workflow builds the app, signs it with the Developer ID, notarizes and staples the dmg,
 then publishes `BisprBlow.dmg` and `appcast.xml` as a GitHub release.
-A second job then builds the Windows app and adds `BisprBlow-Windows.zip` to the same release.
+A second job then builds the Windows app and adds `BisprBlow-Setup.exe` and `BisprBlow-Windows.zip`
+to the same release.
 Installed apps find the update through `appcast.xml` and install it when the user quits.
 
 Contributors only open pull requests. Only people with write access can push a tag.
@@ -50,8 +51,9 @@ gh release create v0.2.5 .build/BisprBlow.dmg .build/appcast.xml
 ## Windows
 
 The `windows` job runs after the mac one and needs no secrets: `windows/package.ps1` builds a
-self-contained zip (no models in it, the app fetches them on first run), `--self-check` must pass,
-and the zip is attached to the release. It is unsigned, so SmartScreen warns on first run until
+self-contained zip (no models in it, the app fetches them on first run) and `BisprBlow-Setup.exe`, a
+small installer (`windows/installer.iss`) that downloads that zip and checks its hash. `--self-check`
+must pass, and both are attached to the release. They are unsigned, so SmartScreen warns on first run until
 there is a code-signing certificate. The version comes from the tag (`v0.2.5` makes 0.2.5); an
 untagged build keeps `<Version>` in `windows/BisprBlow.csproj`, so bump that with `Info.plist` when
 the version moves.
@@ -64,4 +66,4 @@ folder they cannot write, such as Program Files, gets the release page instead. 
 the install itself logs to `%LOCALAPPDATA%\BisprBlow\update\update.log`.
 
 From a Windows machine instead: `windows\package.ps1`, then
-`gh release upload v0.2.5 .build\BisprBlow-Windows.zip`.
+`gh release upload v0.2.5 .build\BisprBlow-Windows.zip .build\BisprBlow-Setup.exe`.

@@ -146,4 +146,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "$GITHUB_REF_NAME" .build/BisprBlow-Windows.zip --clobber
+          gh release upload "$GITHUB_REF_NAME" .build/BisprBlow-Windows.zip .build/BisprBlow-Setup.exe --clobber

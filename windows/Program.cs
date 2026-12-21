@@ -13,9 +13,25 @@ static class Program
 {
     [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
 
+    [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr process, int kind, in PowerThrottling value, int size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PowerThrottling { public uint Version, ControlMask, StateMask; }
+
+    // Windows slows down an app with no window in front, which is this one whenever it is used: forced
+    // on, that took a transcript from 0.2s to 2.4s. And a dictation should not queue behind a build.
+    static void RunAtFullSpeed()
+    {
+        using var self = Process.GetCurrentProcess();
+        // ProcessPowerThrottling: take control of the execution speed bit, and leave it off.
+        SetProcessInformation(self.Handle, 4, new() { Version = 1, ControlMask = 1 }, Marshal.SizeOf<PowerThrottling>());
+        self.PriorityClass = ProcessPriorityClass.AboveNormal;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
+        RunAtFullSpeed();
         if (args.Length > 0 && args[0].StartsWith("--"))
         {
             AttachConsole(-1);
@@ -105,7 +121,7 @@ static class Program
                 foreach (var path in args.Skip(1))
                 {
                     var (samples, rate, channels) = AudioRecorder.ReadWav(path);
-                    _ = Task.Run(cleaner.PrepareAsync);
+                    _ = Task.Run(() => cleaner.PrepareAsync(context));
                     await transcriber.StartSessionAsync();
                     var step = rate / 10 * channels;
                     var fed = Stopwatch.StartNew();
@@ -174,7 +190,7 @@ static class Program
                 return 0;
             }
 
-            // One JSON request per stdin line, {"model","messages"} → {"content"|"error","ms"}.
+            // One JSON request per stdin line, {"model","messages","draft"?} → {"content"|"error","ms"}.
             case "--complete":
                 while (Console.ReadLine() is { Length: > 0 } line)
                 {
@@ -184,7 +200,7 @@ static class Program
                     var started = Stopwatch.StartNew();
                     try
                     {
-                        var content = await LocalEngine.Shared.CompleteAsync((string)request["model"]!, messages);
+                        var content = await LocalEngine.Shared.CompleteAsync((string)request["model"]!, messages, (string?)request["draft"] ?? "");
                         Print(new { content, ms = (int)started.ElapsedMilliseconds });
                     }
                     catch (Exception e) { Print(new { error = e.Message, ms = (int)started.ElapsedMilliseconds }); }
