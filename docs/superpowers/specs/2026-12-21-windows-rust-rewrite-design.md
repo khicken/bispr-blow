@@ -1,6 +1,6 @@
 # Windows app in Rust, with a native window
 
-Status: waiting for Kaleb's approval. Nothing is built yet.
+Status: approved by Kaleb on 2026-12-21, with the Slint badge on the website.
 
 ## Why
 
@@ -147,14 +147,11 @@ meet. Work is pushed to main as it goes; nothing in `windows-rs/` reaches users 
 
 Release number: the next one in line, by the usual rule.
 
-## Kaleb's call: crediting Slint
+## Crediting Slint
 
-Slint is free for this app on one condition: a visible credit. The choices are its "Made with Slint" badge
-on a public web page, easy for visitors to find, or its credit on an About screen in the app. That
-goes against the rule that user-facing text names no other product, so it needs his exception.
-
-**Proposed: the badge at the bottom of the BisprBlow page on the website, nothing in the app.** The way
-round it is to license the Windows download under GPL-3.0 rather than MIT, which needs no badge.
+Slint is free for this app on one condition: a visible credit. Kaleb chose its "Made with Slint" badge at
+the bottom of the BisprBlow page on the website, and nothing in the app. It is an exception to the rule
+that user-facing text names no other product. The badge must be live before the Rust release is.
 
 ## Left to the builder
 
