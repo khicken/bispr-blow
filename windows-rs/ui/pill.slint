@@ -1,0 +1,135 @@
+export enum Phase { idle, recording, locked, processing }
+
+component Disc inherits Rectangle {
+    in property <string> glyph;
+    in property <string> font;
+    in property <bool> enabled;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked <=> touch.clicked;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background: touch.has-hover ? #ffffff47 : #ffffff24;
+    Text {
+        text: glyph;
+        color: white;
+        font-family: font;
+        font-size: 11px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; }
+}
+
+// The window is a fixed size, large enough for the biggest state. Only the capsule inside it animates,
+// so there is no second frame to keep in step with it.
+export component Pill inherits Window {
+    in property <Phase> phase;
+    in property <[float]> levels;
+    in property <string> icon-font;
+    in property <color> glass: #1c1d1fb3;
+    in property <color> wave: white;
+    in property <color> accent: #1fa2ff;
+    in property <color> stop-color: #ef4444;
+    callback hands-free();
+    callback open-home();
+    callback open-history();
+    callback stop();
+    // The capsule is about to take this size.
+    callback resizing(length, length);
+
+    // Room for the shadow to fade out. A shadow clipped by the window's edge reads as a rectangle.
+    out property <length> margin: 6px;
+    out property <duration> grow: 320ms;
+    property <bool> hovered: over.has-hover || mic.hovered || home.hovered || recent.hovered;
+    property <bool> open: phase == Phase.idle && hovered;
+    property <bool> recording: phase == Phase.recording || phase == Phase.locked;
+    out property <length> capsule-width: phase == Phase.recording ? 93.5px : phase == Phase.locked ? 125.5px
+        : phase == Phase.processing ? 56px : open ? 110px : 42px;
+    out property <length> capsule-height: recording ? 28px : phase == Phase.processing ? 22px : open ? 36px : 9px;
+    changed capsule-width => { resizing(capsule-width, capsule-height); }
+
+    title: "BisprBlow";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 137.5px;
+    height: 48px;
+
+    capsule := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - margin;
+        width: capsule-width;
+        height: capsule-height;
+        animate width, height { duration: grow; easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
+        border-radius: self.height / 2;
+        background: glass;
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000059;
+
+        over := TouchArea { }
+
+        Rectangle {
+            clip: true;
+            border-radius: parent.border-radius;
+
+            HorizontalLayout {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 92px;
+                height: 26px;
+                spacing: 7px;
+                visible: self.opacity > 0;
+                opacity: open ? 1 : 0;
+                animate opacity { duration: 180ms; easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
+                mic := Disc { font: icon-font; enabled: phase == Phase.idle; glyph: "\u{E720}"; clicked => { hands-free(); } }
+                home := Disc { font: icon-font; enabled: phase == Phase.idle; glyph: "\u{E80F}"; clicked => { open-home(); } }
+                recent := Disc { font: icon-font; enabled: phase == Phase.idle; glyph: "\u{E81C}"; clicked => { open-history(); } }
+            }
+
+            Rectangle {
+                x: phase == Phase.locked ? 13px : (parent.width - self.width) / 2;
+                width: 67.5px;
+                opacity: recording ? 1 : 0;
+                animate opacity { duration: 180ms; easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
+                for level[i] in levels: Rectangle {
+                    x: i * 5px;
+                    y: (parent.height - self.height) / 2;
+                    width: 2.5px;
+                    height: 3px + level * 13px;
+                    border-radius: 1.25px;
+                    background: wave;
+                }
+            }
+            if phase == Phase.locked: TouchArea {
+                x: parent.width - 37px;
+                y: (parent.height - self.height) / 2;
+                width: 24px;
+                height: 24px;
+                mouse-cursor: pointer;
+                clicked => { stop(); }
+                Rectangle { width: 16px; height: 16px; border-radius: 8px; background: stop-color; }
+                Rectangle { width: 6px; height: 6px; border-radius: 1.5px; background: white; }
+            }
+
+            dots := Rectangle {
+                width: 28px;
+                height: 6px;
+                opacity: phase == Phase.processing ? 1 : 0;
+                animate opacity { duration: 180ms; easing: cubic-bezier(0.215, 0.61, 0.355, 1); }
+                // None while they cannot be seen: they would keep the window redrawing.
+                for i in dots.opacity > 0 ? 3 : 0: Rectangle {
+                    // Down and back up in 900ms, each dot 150ms after the one before.
+                    property <float> turn: mod(animation-tick() - i * 150ms + 900ms, 900ms) / 900ms;
+                    x: i * 11px;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: accent;
+                    opacity: 0.625 + 0.375 * cos(self.turn * 360deg);
+                }
+            }
+        }
+    }
+}
