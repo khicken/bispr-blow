@@ -6,13 +6,13 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Result, anyhow, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::draft_cursor::{self, DraftCursor};
 use crate::native::{self, Llama, llama_batch, llama_chat_message, llama_context, llama_model, llama_vocab};
 use crate::native::{ggml_type_GGML_TYPE_F16, llama_load_mode_LLAMA_LOAD_MODE_NONE};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct ChatMessage {
     pub role: String,
     pub content: String,

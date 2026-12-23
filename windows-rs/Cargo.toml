@@ -4,13 +4,22 @@ version = "0.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
+default-run = "BisprBlow"
+
+[[bin]]
+name = "BisprBlow"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+fancy-regex = "0.22"
+indexmap = { version = "2.15", features = ["serde"] }
 libloading = "0.8"
 slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-skia", "accessibility", "unstable-winit-030"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+unicode-general-category = "1.1"
+unicode-segmentation = "1.14"
 
 [dependencies.windows]
 version = "0.62"
